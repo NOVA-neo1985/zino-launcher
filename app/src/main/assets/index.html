@@ -1,38 +1,65 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ZINO</title>
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:#05070f;color:#eef3ff;font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column}
+:root{--bg:linear-gradient(180deg,#87aac2 0%,#cfdbe8 45%,#eef0f6 100%);--tx:#142033;--sub:#42526a;--card:rgba(255,255,255,.62);--ctx:#101826;--chip:rgba(255,255,255,.55);--bubA:rgba(255,255,255,.7);--bubU:#1d2f48;--inp:rgba(255,255,255,.72);--sh:#f2f5fa}
+body.dark{--bg:linear-gradient(180deg,#070b22 0%,#141a40 45%,#7d86b3 130%);--tx:#eef2ff;--sub:#aab4d8;--card:rgba(255,255,255,.9);--chip:rgba(255,255,255,.14);--bubA:rgba(255,255,255,.12);--bubU:#2a5cff;--inp:rgba(255,255,255,.12);--sh:#12172a}
+body{background:var(--bg) fixed;color:var(--tx);font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit}
+#home{flex:1;overflow-y:auto;padding:18px 18px 90px}
+.top{display:flex;align-items:center;gap:12px}.top>div:first-child{flex:1}
+h2{margin:0;font-size:32px;font-weight:600}.sub{color:var(--sub)}
+.ring{position:relative;width:46px;height:46px}.ring svg{transform:rotate(-90deg);width:100%;height:100%;fill:none;stroke-width:3}
+.tr{stroke:rgba(128,128,128,.3)}.pr{stroke:var(--tx);stroke-linecap:round}
+#rp{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700}
+.ib{background:var(--chip);border:0;border-radius:14px;padding:9px 13px}
+.card{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:26px;padding:18px;margin-top:18px;color:var(--ctx);box-shadow:0 8px 30px rgba(20,40,80,.15)}
+.lbl{font-size:13px;opacity:.6}.ftitle{font-size:27px;font-weight:700;line-height:1.15;margin:12px 0 8px;outline:0;min-height:34px}
+.fd{margin:0 0 18px;font-size:14px;opacity:.65}
+.big{width:100%;background:#0b0b0f;color:#fff;border:0;border-radius:999px;padding:15px;font-weight:700}
+.nx{margin-top:18px;font-weight:600}.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
+.chip{background:var(--chip);border:0;border-radius:999px;padding:10px 16px;font-weight:600}#qn{font-size:13px;color:var(--sub);min-height:18px}
+.wk{margin-top:16px}.wkh{display:flex;justify-content:space-between;font-weight:600;margin-bottom:10px}.wkh span{color:var(--sub);font-weight:400}
+.days{display:flex;justify-content:space-between}.day{width:13%;text-align:center;padding:9px 0;border-radius:18px}.day small{display:block;color:var(--sub)}.day b{font-size:17px}
+.day.on{background:var(--card);color:var(--ctx);box-shadow:0 4px 14px rgba(20,40,80,.15)}.day.on small{color:var(--ctx);opacity:.6}
+#pill{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--card);color:var(--ctx);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:13px 28px;border-radius:999px;font-weight:600;box-shadow:0 8px 24px rgba(20,40,80,.2)}
+body.chat #home,body.chat #pill{display:none}
+#chat{display:none;flex:1;flex-direction:column;min-height:0}body.chat #chat{display:flex}
 header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
-#orb{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd2ff,#1f5bff 55%,#050b3a);box-shadow:0 0 18px #2a6bff88;animation:p 3s ease-in-out infinite}
-@keyframes p{50%{transform:scale(1.12)}}
-h1{font-size:22px;margin:0;flex:1}
-button{font:inherit}.ib{background:#ffffff14;border:0;color:#fff;border-radius:12px;padding:8px 12px}
+#orb{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd2ff,#1f5bff 55%,#050b3a);box-shadow:0 0 16px #2a6bff88;animation:p 3s ease-in-out infinite}
+@keyframes p{50%{transform:scale(1.12)}}h1{font-size:21px;margin:0;flex:1}
 #log{flex:1;overflow-y:auto;padding:8px 16px}
 .m{max-width:86%;margin:8px 0;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
-.u{margin-left:auto;background:#2a5cff}.a{background:#ffffff12}.e{background:#5a1a24}
-pre{background:#000;padding:10px;border-radius:10px;overflow-x:auto;white-space:pre}
-.acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-.acts a{background:#fff;color:#000;text-decoration:none;padding:10px 14px;border-radius:14px;text-align:center;font-weight:650}
+.u{margin-left:auto;background:var(--bubU);color:#fff}.a{background:var(--bubA)}.e{background:#b3263e;color:#fff}
+pre{background:#0b1020;color:#e6ecff;padding:10px;border-radius:10px;overflow-x:auto;white-space:pre}
+.acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}.acts a{background:var(--bubU);color:#fff;text-decoration:none;padding:10px 14px;border-radius:14px;text-align:center;font-weight:650}
 #bar{display:flex;gap:8px;padding:8px 12px 12px}
-#in{flex:1;background:#ffffff14;border:1px solid #ffffff26;border-radius:22px;color:#fff;padding:12px 16px;font:inherit}
-#go{background:#fff;color:#000;border:0;border-radius:22px;padding:0 18px;font-weight:700}
-#sh{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end}#sh.on{display:flex}
-#card{background:#12172a;width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 24px}
-label{display:block;margin:12px 0 4px;color:#9fb0d8;font-size:14px}
-#card input,#card select,#card textarea{width:100%;background:#ffffff12;border:1px solid #ffffff26;border-radius:12px;color:#fff;padding:11px 12px;font:inherit}
+#in{flex:1;background:var(--inp);border:1px solid rgba(128,128,128,.3);border-radius:22px;color:var(--tx);padding:12px 16px;font:inherit}#in::placeholder{color:var(--sub)}
+#go{background:var(--bubU);color:#fff;border:0;border-radius:22px;padding:0 18px;font-weight:700}
+#sh{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;z-index:9}#sh.on{display:flex}
+#card2{background:var(--sh);color:var(--tx);width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 24px}
+label{display:block;margin:12px 0 4px;color:var(--sub);font-size:14px}
+#card2 input,#card2 select,#card2 textarea{width:100%;background:var(--inp);border:1px solid rgba(128,128,128,.35);border-radius:12px;color:var(--tx);padding:11px 12px;font:inherit}
 .row{display:flex;gap:8px;margin-top:16px}.row button{flex:1;padding:12px;border-radius:14px;border:0;font-weight:700}
 </style></head><body>
-<header><div id="orb"></div><h1 id="t">ZINO</h1><button class="ib" id="nw">New</button><button class="ib" id="st">⚙</button></header>
-<div id="log"></div>
-<div id="bar"><input id="in" autocomplete="off"><button id="go">Send</button></div>
-<div id="sh"><div id="card"><b>Settings</b>
+<div id="home">
+<div class="top"><div><h2>Today</h2><div class="sub" id="dt"></div></div><div class="ring"><svg viewBox="0 0 36 36"><circle class="tr" cx="18" cy="18" r="15.5"/><circle id="rc" class="pr" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="0 100"/></svg><span id="rp"></span></div><button class="ib" id="st">⚙</button></div>
+<div class="card"><div class="lbl">Today’s focus</div><div id="ft" class="ftitle" contenteditable="true" spellcheck="false"></div><p class="fd">Tap the title to change it. Then tell ZINO what you need.</p><button class="big" id="startchat">Start chat</button></div>
+<div class="nx">Quick launch<div class="chips" id="qa"></div><div id="qn"></div></div>
+<div class="wk"><div class="wkh">This week <span id="wr"></span></div><div class="days" id="days"></div></div>
+</div>
+<div id="pill">Ask ZINO anything</div>
+<div id="chat"><header><button class="ib" id="bk">←</button><div id="orb"></div><h1 id="t">ZINO</h1><button class="ib" id="nw">New</button></header><div id="log"></div><div id="bar"><input id="in" autocomplete="off"><button id="go">Send</button></div></div>
+<div id="sh"><div id="card2"><b>Settings</b>
+<label>Theme</label><select id="th"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<label>Quick launch apps (comma separated)</label><input id="qaa">
 <label>Gemini API key (stays on this phone)</label><input id="key" type="password">
 <label>Gemini model</label><input id="model">
 <label>Mode</label><select id="mode"><option value="z">ZINO</option><option value="c">ZINO CODE (kids)</option></select>
 <label>Contacts, one per line: Name: +15551234567</label><textarea id="ct" rows="3"></textarea>
-<div class="row"><button id="sv" style="background:#fff;color:#000">Save</button><button id="cl" style="background:#ffffff1f;color:#fff">Close</button></div>
+<div class="row"><button id="sv" style="background:var(--bubU);color:#fff">Save</button><button id="cl" style="background:var(--chip)">Close</button></div>
 </div></div>
 <script>
+
 const $=s=>document.querySelector(s),N=window.ZinoNative,pend={};
 const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],busy=false;
@@ -84,8 +111,20 @@ function fresh(){hist=[];ls.set('hist','[]');render()}
 $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
 $('#nw').onclick=fresh;
-$('#st').onclick=()=>{$('#model').value=model;$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';$('#key').placeholder=N&&N.hasKey()?'Saved ✓ (paste to replace)':'Paste your key';$('#sh').classList.add('on')};
+$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#model').value=model;$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';$('#key').placeholder=N&&N.hasKey()?'Saved ✓ (paste to replace)':'Paste your key';$('#sh').classList.add('on')};
 $('#cl').onclick=()=>$('#sh').classList.remove('on');
-$('#sv').onclick=()=>{const k=$('#key').value.trim();if(k&&N)N.setKey(k);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);$('#sh').classList.remove('on');ui();if(ch)fresh()};
-ui();render();
+$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);$('#sh').classList.remove('on');ui();if(ch)fresh()};
+function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
+function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
+function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
+function home(){const d=new Date(),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ $('#dt').textContent=dn[d.getDay()]+', '+mn[d.getMonth()]+' '+d.getDate();
+ const p=Math.round((d.getHours()*60+d.getMinutes())/14.4);$('#rp').textContent=p+'%';$('#rc').setAttribute('stroke-dasharray',p+' 100');
+ const ft=$('#ft');ft.textContent=ls.get('focus','Plan something great today');ft.onblur=()=>ls.set('focus',ft.textContent.trim().slice(0,80));ft.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ft.blur()}};
+ const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const end=new Date(mon);end.setDate(mon.getDate()+6);const w=$('#days');w.innerHTML='';
+ for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const c=document.createElement('div');c.className='day'+(x.toDateString()===d.toDateString()?' on':'');c.innerHTML='<small>'+'MTWTFSS'[i]+'</small><b>'+x.getDate()+'</b>';w.appendChild(c)}
+ $('#wr').textContent=mn[mon.getMonth()]+' '+mon.getDate()+'–'+(end.getMonth()!==mon.getMonth()?mn[end.getMonth()]+' ':'')+end.getDate()}
+$('#pill').onclick=()=>go('chat');$('#startchat').onclick=()=>go('chat');$('#bk').onclick=()=>go('home');
+ui();render();theme();chips();home();
+
 </script></body></html>
