@@ -52,7 +52,7 @@ label{display:block;margin:12px 0 4px;color:var(--sub);font-size:14px}
 <div id="sh"><div id="card2"><b>Settings</b>
 <label>Theme</label><select id="th"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
 <label>Quick launch apps (comma separated)</label><input id="qaa">
-<label>Gemini API key (stays on this phone)</label><input id="key" type="password">
+<label>Gemini API key (stays on this phone)</label><input id="key" type="password"><div id="ks" style="font-size:13px;margin-top:6px"></div>
 <label>Gemini model</label><input id="model">
 <label>Mode</label><select id="mode"><option value="z">ZINO</option><option value="c">ZINO CODE (kids)</option></select>
 <label>Contacts, one per line: Name: +15551234567</label><textarea id="ct" rows="3"></textarea>
@@ -111,9 +111,9 @@ function fresh(){hist=[];ls.set('hist','[]');render()}
 $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
 $('#nw').onclick=fresh;
-$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#model').value=model;$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';$('#key').placeholder=N&&N.hasKey()?'Saved ✓ (paste to replace)':'Paste your key';$('#sh').classList.add('on')};
+$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#model').value=model;$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';const hk=N&&N.hasKey();$('#key').placeholder=hk?'••••••••••••••••':'Paste your key';$('#ks').textContent=hk?'✓ A key is saved on this phone. Paste a new one only to replace it.':'No key saved yet.';$('#sh').classList.add('on')};
 $('#cl').onclick=()=>$('#sh').classList.remove('on');
-$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);$('#sh').classList.remove('on');ui();if(ch)fresh()};
+$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);ui();if(ch)fresh();if(k&&N){$('#ks').textContent='✓ Key saved on this phone';setTimeout(()=>$('#sh').classList.remove('on'),1000)}else $('#sh').classList.remove('on')};
 function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
 function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
 function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
