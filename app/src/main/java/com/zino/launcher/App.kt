@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -84,6 +86,35 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         if (n.length >= 3 && w.contains(n)) return 40
         val m = maxOf(n.length, w.length)
         return if (m >= 4 && lev(n, w) * 100 / m <= 30) 30 else 0
+    }
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var queued: String? = null
+
+    @JavascriptInterface
+    fun speak(text: String) {
+        ctx.runOnUiThread {
+            val t = tts
+            if (t == null) {
+                queued = text
+                tts = TextToSpeech(ctx.applicationContext) { st ->
+                    if (st == TextToSpeech.SUCCESS) {
+                        ttsReady = true
+                        tts?.setLanguage(Locale.getDefault())
+                        queued?.let { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "zino") }
+                        queued = null
+                    }
+                }
+            } else if (ttsReady) {
+                t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "zino")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun stopSpeak() {
+        ctx.runOnUiThread { tts?.stop() }
     }
 
     @JavascriptInterface
