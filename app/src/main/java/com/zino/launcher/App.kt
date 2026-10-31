@@ -2,6 +2,21 @@ package com.zino.launcher
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import kotlin.math.abs
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,6 +84,29 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         if (n.length >= 3 && w.contains(n)) return 40
         val m = maxOf(n.length, w.length)
         return if (m >= 4 && lev(n, w) * 100 / m <= 30) 30 else 0
+    }
+
+    @JavascriptInterface
+    fun closeAssist() {
+        if (ctx is AssistActivity) ctx.runOnUiThread { ctx.finish() }
+    }
+
+    @JavascriptInterface
+    fun startOverlay(): String {
+        if (!Settings.canDrawOverlays(ctx)) {
+            ctx.runOnUiThread {
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + ctx.packageName)))
+            }
+            return "perm"
+        }
+        ctx.startForegroundService(Intent(ctx, OverlayService::class.java))
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun stopOverlay() {
+        ctx.stopService(Intent(ctx, OverlayService::class.java))
     }
 
     @JavascriptInterface
@@ -150,5 +188,119 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
                 web.evaluateJavascript("window.onAsk(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")", null)
             }
         }.start()
+    }
+}
+
+class AssistActivity : Activity() {
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val web = WebView(this)
+        web.setBackgroundColor(0)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.addJavascriptInterface(Bridge(this, web), "ZinoNative")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.scheme == "file") return false
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, r.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                }
+                return true
+            }
+        }
+        setContentView(web)
+        web.loadUrl("file:///android_asset/index.html?assist=1")
+    }
+}
+
+class OverlayService : Service() {
+    private var wm: WindowManager? = null
+    private var orb: View? = null
+
+    override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val ch = "zino_overlay"
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(ch, "ZINO orb", NotificationManager.IMPORTANCE_MIN))
+        val n = Notification.Builder(this, ch)
+            .setContentTitle("ZINO is ready")
+            .setContentText("Tap the floating orb to talk to ZINO")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(1, n)
+        }
+        addOrb()
+    }
+
+    private fun addOrb() {
+        val d = resources.displayMetrics.density
+        val size = (56 * d).toInt()
+        val v = View(this)
+        val bg = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF8FD2FF.toInt(), 0xFF1F5BFF.toInt(), 0xFF050B3A.toInt()))
+        bg.shape = GradientDrawable.OVAL
+        v.background = bg
+        v.elevation = 8 * d
+        val lp = WindowManager.LayoutParams(size, size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.x = 0
+        lp.y = (200 * d).toInt()
+        var sx = 0f
+        var sy = 0f
+        var ox = 0
+        var oy = 0
+        var moved = false
+        v.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    sx = e.rawX
+                    sy = e.rawY
+                    ox = lp.x
+                    oy = lp.y
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (e.rawX - sx).toInt()
+                    val dy = (e.rawY - sy).toInt()
+                    if (abs(dx) > 10 || abs(dy) > 10) moved = true
+                    lp.x = ox + dx
+                    lp.y = oy + dy
+                    wm?.updateViewLayout(v, lp)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        startActivity(Intent(this, AssistActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        wm = getSystemService(WindowManager::class.java)
+        wm?.addView(v, lp)
+        orb = v
+    }
+
+    override fun onDestroy() {
+        orb?.let {
+            try {
+                wm?.removeView(it)
+            } catch (e: Exception) {
+            }
+        }
+        super.onDestroy()
     }
 }
