@@ -65,8 +65,11 @@ body.assist{justify-content:flex-end}
 <label>Gemini model</label><input id="model">
 <label>Floating ZINO orb (shows over other apps)</label><div class="row"><button id="ob1" style="background:var(--bubU);color:#fff">Turn on</button><button id="ob2" style="background:var(--chip)">Turn off</button></div><div id="os" style="font-size:13px;margin-top:6px;color:var(--sub)"></div>
 <label>Speak replies out loud</label><select id="sp"><option value="1">On</option><option value="0">Off</option></select>
+<label>Voice speed</label><input id="vr" type="range" min="0.6" max="1.6" step="0.1">
+<label>Voice pitch</label><input id="vp" type="range" min="0.6" max="1.6" step="0.1">
+<div class="row"><button id="vt" style="background:var(--chip)">Test voice</button></div>
 <label>Mode</label><select id="mode"><option value="z">ZINO</option><option value="c">ZINO CODE (kids)</option></select>
 <label>Contacts, one per line: Name: +15551234567</label><textarea id="ct" rows="3"></textarea>
 <div class="row"><button id="sv" style="background:var(--bubU);color:#fff">Save</button><button id="cl" style="background:var(--chip)">Close</button></div>
 </div></div>
-<script src="app.js"></script></body></html> 
+<script src="app.js"></script></body></html>
