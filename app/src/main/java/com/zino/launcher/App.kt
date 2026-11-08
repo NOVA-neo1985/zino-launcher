@@ -152,6 +152,41 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
     }
 
     @JavascriptInterface
+    fun hasKeyFor(w: String): Boolean = (sp.getString("key_" + w, "") ?: "").isNotEmpty()
+
+    @JavascriptInterface
+    fun setKeyFor(w: String, k: String) {
+        sp.edit().putString("key_" + w, k.trim()).apply()
+    }
+
+    @JavascriptInterface
+    fun askCompat(id: String, url: String, body: String) {
+        val key = sp.getString("key_oa", "") ?: ""
+        Thread {
+            val out = try {
+                if (!url.startsWith("https://")) throw Exception("The address must start with https://")
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.requestMethod = "POST"
+                c.connectTimeout = 20000
+                c.readTimeout = 60000
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.setRequestProperty("Authorization", "Bearer " + key)
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; ZINO)")
+                c.outputStream.use { it.write(body.toByteArray()) }
+                val code = c.responseCode
+                val s = if (code in 200..299) c.inputStream else c.errorStream
+                JSONObject().put("code", code).put("body", s?.bufferedReader()?.readText() ?: "").toString()
+            } catch (e: Exception) {
+                JSONObject().put("code", 0).put("body", e.message ?: "network error").toString()
+            }
+            ctx.runOnUiThread {
+                web.evaluateJavascript("window.onAsk(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")", null)
+            }
+        }.start()
+    }
+
+    @JavascriptInterface
     fun hasKey(): Boolean = (sp.getString("key", "") ?: "").isNotEmpty()
 
     @JavascriptInterface
