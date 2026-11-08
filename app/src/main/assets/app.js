@@ -1,8 +1,6 @@
-
-
 const $=s=>document.querySelector(s),N=window.ZinoNative,pend={},AS=/assist=1/.test(location.search);
 const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-let mode=ls.get('mode','z'),model=ls.get('model','gemini-3.8-flash'),hist=[],busy=false;
+let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],busy=false;
 try{hist=JSON.parse(ls.get('hist','[]'))}catch(e){}
 if(!Array.isArray(hist))hist=[];
 const CODE_SYS=`You are ZINO CODE, a friendly coding helper for kids and beginners. Make coding feel fun, not scary.
@@ -25,7 +23,54 @@ function act(k,v){
  if(k==='call')return{label:'Call '+c[0],href:'tel:'+c[1]};
  if(k==='wa')return{label:'WhatsApp '+c[0]+(body?': '+body.slice(0,60):''),href:'https://wa.me/'+c[1].replace(/\D/g,'')+'?text='+encodeURIComponent(body)};
  return{label:'Text '+c[0]+(body?': '+body.slice(0,60):''),href:'sms:'+c[1]+'?&body='+encodeURIComponent(body)}}
+function applyVoice(){if(N&&N.setVoiceTune)N.setVoiceTune(+ls.get('vr','1'),+ls.get('vp','1'))}
 function speakIt(t){if(!N||!N.speak||ls.get('speak','1')!=='1')return;let x=t.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]/g,'').replace(/[*#`_>\[\]]/g,'').replace(/\s+/g,' ').trim().slice(0,600);const i=Math.max(x.lastIndexOf('. '),x.lastIndexOf('? '),x.lastIndexOf('! '));if(t.length>600&&i>100)x=x.slice(0,i+1);if(x)N.speak(x)}
 window.onAsk=(id,s)=>{const f=pend[id];delete pend[id];if(f)f(JSON.parse(s))};
 function send(text){
  text=text.trim();if(busy||!text)return;if(N&&N.stopSpeak)N.stopSpeak();$('#in').value='';add('u',text);
+ const m=mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(.+?)(?:\s+app)?(?:\s+please)?[.!?]*$/i);
+ if(m&&m[1].split(/\s+/).length<=4){const d=add('a','');show(d,[act('open',m[1])]);return}
+ if(!N||!N.hasKey()){add('e','Add your Gemini API key in Settings (⚙) first.');return}
+ hist.push({r:'u',t:text});busy=true;const w=add('a','…');
+ const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
+ const body=JSON.stringify({system_instruction:{parts:[{text:sys()}]},contents:win.map(x=>({role:x.r==='u'?'user':'model',parts:[{text:x.t}]}))});
+ const id=String(Date.now());
+ pend[id]=r=>{try{busy=false;let j={};try{j=JSON.parse(r.body)}catch(e){}
+  const em=(j.error&&j.error.message)||'';
+  if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':'Gemini error '+r.code+(em?': '+em:'');return}
+  const cd=(j.candidates||[])[0]||{};let out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')';
+  const items=[];
+  if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
+  out=out||'Done.';hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
+  w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
+ setTimeout(()=>{if(pend[id]){delete pend[id];busy=false;w.className='m e';w.textContent='No answer after 45 seconds. Check your internet and API key.'}},45000);
+ try{N.ask(id,model,body)}catch(e){delete pend[id];busy=false;w.className='m e';w.textContent='Could not reach the app: '+e.message}}
+function render(){$('#log').innerHTML='';
+ if(!hist.length)add('a',mode==='c'?'Hi! I’m ZINO CODE. Want a Bug Hunt, Tiny Steps, or a Mini Project?':'Hi, I’m ZINO. Try: open YouTube, open Sonic Dash, or wake me at 7:30.');
+ hist.forEach(m=>{const t=String((m&&m.t)||'');(m&&m.r==='u')?add('u',t):add('a','',fmt(t))})}
+function ui(){$('#t').textContent=mode==='c'?'ZINO CODE':'ZINO';$('#in').placeholder=mode==='c'?'Paste code or ask…':'Say: open YouTube'}
+function fresh(){hist=[];ls.set('hist','[]');render()}
+$('#go').onclick=()=>send($('#in').value);
+$('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
+$('#nw').onclick=fresh;
+$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#sp').value=ls.get('speak','1');$('#vr').value=ls.get('vr','1');$('#vp').value=ls.get('vp','1');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#model').value=model;$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';const hk=N&&N.hasKey();$('#key').placeholder=hk?'••••••••••••••••':'Paste your key';$('#ks').textContent=hk?'✓ A key is saved on this phone. Paste a new one only to replace it.':'No key saved yet.';$('#sh').classList.add('on')};
+$('#cl').onclick=()=>$('#sh').classList.remove('on');
+$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);ui();if(ch)fresh();if(k&&N){$('#ks').textContent='✓ Key saved on this phone';setTimeout(()=>$('#sh').classList.remove('on'),1000)}else $('#sh').classList.remove('on')};
+function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
+function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
+function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
+function home(){const d=new Date(),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ $('#dt').textContent=dn[d.getDay()]+', '+mn[d.getMonth()]+' '+d.getDate();
+ const p=Math.round((d.getHours()*60+d.getMinutes())/14.4);$('#rp').textContent=p+'%';$('#rc').setAttribute('stroke-dasharray',p+' 100');
+ const ft=$('#ft');ft.textContent=ls.get('focus','Plan something great today');ft.onblur=()=>ls.set('focus',ft.textContent.trim().slice(0,80));ft.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ft.blur()}};
+ const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const end=new Date(mon);end.setDate(mon.getDate()+6);const w=$('#days');w.innerHTML='';
+ for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const c=document.createElement('div');c.className='day'+(x.toDateString()===d.toDateString()?' on':'');c.innerHTML='<small>'+'MTWTFSS'[i]+'</small><b>'+x.getDate()+'</b>';w.appendChild(c)}
+ $('#wr').textContent=mn[mon.getMonth()]+' '+mon.getDate()+'–'+(end.getMonth()!==mon.getMonth()?mn[end.getMonth()]+' ':'')+end.getDate()}
+$('#pill').onclick=()=>go('chat');$('#startchat').onclick=()=>go('chat');$('#bk').onclick=()=>AS?N.closeAssist():go('home');
+$('#vt').onclick=()=>{ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();if(N&&N.speak)N.speak('Hi Prime, this is how I sound.')};
+$('#orb').onclick=()=>{if(N&&N.stopSpeak)N.stopSpeak()};
+$('#ob1').onclick=()=>{const x=N?N.startOverlay():'';$('#os').textContent=x==='perm'?'Turn on “Display over other apps” for ZINO, then come back and tap Turn on again.':x==='ok'?'Floating orb is on ✓':'Works in the installed app.'};
+$('#ob2').onclick=()=>{if(N)N.stopOverlay();$('#os').textContent='Floating orb is off.'};
+[ui,render,theme,chips,home,applyVoice].forEach(f=>{try{f()}catch(e){window.zerr&&window.zerr(f.name+': '+e.message)}});
+if(AS){document.body.classList.add('assist');$('#bk').textContent='✕';go('chat');document.body.addEventListener('click',e=>{if(e.target===document.body)N.closeAssist()})}
+window.ZINO_OK=1;
