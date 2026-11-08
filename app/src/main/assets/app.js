@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),N=window.ZinoNative,pend={},AS=/assist=1/.test(location.search);
 const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],busy=false;
+let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],busy=false,prov=ls.get('prov','g'),oaUrl=ls.get('oaurl','https://api.groq.com/openai/v1/chat/completions'),oaModel=ls.get('oam','llama-3.3-70b-versatile');
 try{hist=JSON.parse(ls.get('hist','[]'))}catch(e){}
 if(!Array.isArray(hist))hist=[];
 const CODE_SYS=`You are ZINO CODE, a friendly coding helper for kids and beginners. Make coding feel fun, not scary.
@@ -30,23 +30,25 @@ function send(text){
  text=text.trim();if(busy||!text)return;if(N&&N.stopSpeak)N.stopSpeak();$('#in').value='';add('u',text);
  const m=mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(.+?)(?:\s+app)?(?:\s+please)?[.!?]*$/i);
  if(m&&m[1].split(/\s+/).length<=4){const d=add('a','');show(d,[act('open',m[1])]);return}
- if(!N||!N.hasKey()){add('e','Add your Gemini API key in Settings (⚙) first.');return}
+ const hk=N&&(prov==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(prov==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
  hist.push({r:'u',t:text});busy=true;const w=add('a','…');
  const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
  const body=JSON.stringify({system_instruction:{parts:[{text:sys()}]},contents:win.map(x=>({role:x.r==='u'?'user':'model',parts:[{text:x.t}]}))});
- let tries=0,mdl=model;const BK=ls.get('bk','gemini-2.5-flash-lite');
+ let tries=0,mdl=model,done=false,stop=0;const BK=ls.get('bk','gemini-2.5-flash-lite');
  const handle=r=>{try{busy=false;let j={};try{j=JSON.parse(r.body)}catch(e){}
   const em=(j.error&&j.error.message)||'';
-  if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':r.code===503?'Gemini is overloaded right now. Try again in a minute.':'Gemini error '+r.code+(em?': '+em:'');return}
-  const cd=(j.candidates||[])[0]||{};let out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')';
+  if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':r.code===503?'Gemini is overloaded right now. Try again in a minute.':(prov==='o'?'AI error ':'Gemini error ')+r.code+(em?': '+em:'');return}
+  let out;if(prov==='o'){const ch=(j.choices||[])[0]||{};out=String((ch.message||{}).content||'').trim();if(!out)out='(No answer from the AI: '+(ch.finish_reason||'empty reply')+')'}else{const cd=(j.candidates||[])[0]||{};out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')'}
   const items=[];
   if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
   out=out||'Done.';hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
   w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
- const fire=()=>{const id=String(Date.now())+'_'+tries;
-  pend[id]=r=>{if([429,500,503,504].includes(r.code)&&tries<4){tries++;if(tries>=2&&BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is busy, trying again…';setTimeout(fire,1500*tries);return}handle(r)};
-  setTimeout(()=>{if(pend[id]){delete pend[id];busy=false;w.className='m e';w.textContent='No answer after 45 seconds. Check your internet and API key.'}},45000);
-  try{N.ask(id,mdl,body)}catch(e){delete pend[id];busy=false;w.className='m e';w.textContent='Could not reach the app: '+e.message}};
+ const body2=JSON.stringify({model:oaModel,messages:[{role:'system',content:sys()}].concat(win.map(x=>({role:x.r==='u'?'user':'assistant',content:x.t})))});
+ const fire=()=>{const id=String(Date.now())+'_'+tries+'_'+Math.floor(Math.random()*1e4);
+  const slow=setTimeout(()=>{if(!done&&tries<3){tries++;if(BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is slow, trying a backup…';fire()}},18000);
+  pend[id]=r=>{clearTimeout(slow);if(done)return;if([0,429,500,503,504].includes(r.code)&&tries<4){tries++;if(tries>=2&&BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is busy, trying again…';setTimeout(fire,1500*tries);return}done=true;clearTimeout(stop);handle(r)};
+  try{if(prov==='o')N.askCompat(id,oaUrl,body2);else N.ask(id,mdl,body)}catch(e){clearTimeout(slow);delete pend[id];done=true;clearTimeout(stop);busy=false;w.className='m e';w.textContent='Could not reach the app: '+e.message}};
+ stop=setTimeout(()=>{if(!done){done=true;busy=false;w.className='m e';w.textContent='No answer from Gemini after 80 seconds. It may be overloaded. Try again in a minute.'}},80000);
  fire()}
 function render(){$('#log').innerHTML='';
  if(!hist.length)add('a',mode==='c'?'Hi! I’m ZINO CODE. Want a Bug Hunt, Tiny Steps, or a Mini Project?':'Hi, I’m ZINO. Try: open YouTube, open Sonic Dash, or wake me at 7:30.');
@@ -56,9 +58,9 @@ function fresh(){hist=[];ls.set('hist','[]');render()}
 $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
 $('#nw').onclick=fresh;
-$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#sp').value=ls.get('speak','1');$('#vr').value=ls.get('vr','1');$('#vp').value=ls.get('vp','1');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#model').value=model;$('#bkm').value=ls.get('bk','gemini-2.5-flash-lite');$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';const hk=N&&N.hasKey();$('#key').placeholder=hk?'••••••••••••••••':'Paste your key';$('#ks').textContent=hk?'✓ A key is saved on this phone. Paste a new one only to replace it.':'No key saved yet.';$('#sh').classList.add('on')};
+$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#sp').value=ls.get('speak','1');$('#vr').value=ls.get('vr','1');$('#vp').value=ls.get('vp','1');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#prov').value=prov;$('#url2').value=oaUrl;$('#m2').value=oaModel;$('#key2').value='';$('#key2').placeholder=N&&N.hasKeyFor&&N.hasKeyFor('oa')?'••••••••••••••••':'Paste key';$('#model').value=model;$('#bkm').value=ls.get('bk','gemini-2.5-flash-lite');$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';const hk=N&&N.hasKey();$('#key').placeholder=hk?'••••••••••••••••':'Paste your key';$('#ks').textContent=hk?'✓ A key is saved on this phone. Paste a new one only to replace it.':'No key saved yet.';$('#sh').classList.add('on')};
 $('#cl').onclick=()=>$('#sh').classList.remove('on');
-$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);ui();if(ch)fresh();if(k&&N){$('#ks').textContent='✓ Key saved on this phone';setTimeout(()=>$('#sh').classList.remove('on'),1000)}else $('#sh').classList.remove('on')};
+$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);prov=$('#prov').value;ls.set('prov',prov);oaUrl=$('#url2').value.trim()||'https://api.groq.com/openai/v1/chat/completions';ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||'llama-3.3-70b-versatile';ls.set('oam',oaModel);const k2=$('#key2').value.trim();if(k2&&N&&N.setKeyFor)N.setKeyFor('oa',k2);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);ui();if(ch)fresh();if(k&&N){$('#ks').textContent='✓ Key saved on this phone';setTimeout(()=>$('#sh').classList.remove('on'),1000)}else $('#sh').classList.remove('on')};
 function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
 function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
 function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
