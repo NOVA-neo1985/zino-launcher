@@ -102,14 +102,25 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
                     if (st == TextToSpeech.SUCCESS) {
                         ttsReady = true
                         tts?.setLanguage(Locale.getDefault())
-                        queued?.let { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "zino") }
+                        queued?.let { q -> tts?.let { t2 -> say(t2, q) } }
                         queued = null
                     }
                 }
             } else if (ttsReady) {
-                t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "zino")
+                say(t, text)
             }
         }
+    }
+
+    private fun say(t: TextToSpeech, text: String) {
+        t.setSpeechRate(sp.getFloat("rate", 1.0f))
+        t.setPitch(sp.getFloat("pitch", 1.0f))
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "zino")
+    }
+
+    @JavascriptInterface
+    fun setVoiceTune(rate: Double, pitch: Double) {
+        sp.edit().putFloat("rate", rate.toFloat()).putFloat("pitch", pitch.toFloat()).apply()
     }
 
     @JavascriptInterface
