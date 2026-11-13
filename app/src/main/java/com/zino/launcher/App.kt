@@ -537,7 +537,4 @@ class CaptureService : Service() {
         val h = dm.heightPixels
         val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         val handler = Handler(Looper.getMainLooper())
-        mp.registerCallback(object : MediaProjection.Callback() {}, handler)
-        val vd = mp.createVirtualDisplay("zino", w, h, dm.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, readerir
- DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, readerir
+        mp.registerCa
