@@ -537,4 +537,40 @@ class CaptureService : Service() {
         val h = dm.heightPixels
         val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         val handler = Handler(Looper.getMainLooper())
-        mp.registerCa
+        mp.registerCallback(object : MediaProjection.Callback() {}, handler)
+        val vd = mp.createVirtualDisplay("zino", w, h, dm.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
+        var done = false
+        reader.setOnImageAvailableListener({ r ->
+            if (!done) {
+                val img = r.acquireLatestImage()
+                if (img != null) {
+                    done = true
+                    try {
+                        val plane = img.planes[0]
+                        val rowPad = plane.rowStride - plane.pixelStride * w
+                        val bmp = Bitmap.createBitmap(w + rowPad / plane.pixelStride, h, Bitmap.Config.ARGB_8888)
+                        bmp.copyPixelsFromBuffer(plane.buffer)
+                        val crop = Bitmap.createBitmap(bmp, 0, 0, w, h)
+                        val scale = 1024f / maxOf(w, h)
+                        val small = Bitmap.createScaledBitmap(crop, (w * scale).toInt(), (h * scale).toInt(), true)
+                        val bos = ByteArrayOutputStream()
+                        small.compress(Bitmap.CompressFormat.JPEG, 70, bos)
+                        ShotStore.b64 = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
+                    } catch (e: Exception) {
+                        ShotStore.b64 = ""
+                    }
+                    img.close()
+                    vd.release()
+                    mp.stop()
+                    reader.close()
+                    OverlayService.hide(false)
+                    startActivity(Intent(this, AssistActivity::class.java)
+                        .putExtra("shot", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    stopSelf()
+                }
+            }
+        }, handler)
+    }
+}
