@@ -36,6 +36,55 @@ header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
 #log{flex:1;overflow-y:auto;padding:8px 16px}
 .m{max-width:86%;margin:8px 0;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
 .u{margin-left:auto;background:var(--bubU);color:#fff}.a{background:var(--bubA)}.e{background:#b3263e;color:#fff}
-.dots{display:inline-flex;gap:5px;padding:5px 2px}
-.dots i{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd2ff,#1f5bff);animation:b 1.2s infinite ease-in-out}
-.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+pre{background:#0b1020;color:#e6ecff;padding:10px;border-radius:10px;overflow-x:auto;white-space:pre}
+.acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}.acts a{background:var(--bubU);color:#fff;text-decoration:none;padding:10px 14px;border-radius:14px;text-align:center;font-weight:650}
+#bar{display:flex;gap:8px;padding:8px 12px 12px}
+#in{flex:1;background:var(--inp);border:1px solid rgba(128,128,128,.3);border-radius:22px;color:var(--tx);padding:12px 16px;font:inherit}#in::placeholder{color:var(--sub)}
+#go{background:var(--bubU);color:#fff;border:0;border-radius:22px;padding:0 18px;font-weight:700}
+#sh{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;z-index:9}#sh.on{display:flex}
+#card2{background:var(--sh);color:var(--tx);width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 24px}
+label{display:block;margin:12px 0 4px;color:var(--sub);font-size:14px}
+#card2 input,#card2 select,#card2 textarea{width:100%;background:var(--inp);border:1px solid rgba(128,128,128,.35);border-radius:12px;color:var(--tx);padding:11px 12px;font:inherit}
+.row{display:flex;gap:8px;margin-top:16px}.row button{flex:1;padding:12px;border-radius:14px;border:0;font-weight:700}
+body.assist{background:rgba(0,0,0,.4)}
+body.assist #chat{flex:none;height:62%;margin:0 10px 12px;border-radius:28px;background:var(--bg);box-shadow:0 10px 40px rgba(0,0,0,.45);overflow:hidden}
+body.assist{justify-content:flex-end}
+#eye{display:none}body.assist #eye{display:block}
+.think{display:inline-flex;align-items:center;gap:6px;padding:6px 2px}
+.think i{width:9px;height:9px;border-radius:50%;background:currentColor;opacity:.4;animation:tk 1.2s infinite ease-in-out}
+.think i:nth-child(2){animation-delay:.15s}.think i:nth-child(3){animation-delay:.3s}
+@keyframes tk{0%,80%,100%{transform:translateY(0) scale(.7);opacity:.3}40%{transform:translateY(-7px) scale(1);opacity:1}}
+body.busy #orb{animation:p .7s ease-in-out infinite;box-shadow:0 0 28px #6aaeffcc}
+</style></head><body>
+<div id="home">
+<div class="top"><div><h2>Today</h2><div class="sub" id="dt"></div></div><div class="ring"><svg viewBox="0 0 36 36"><circle class="tr" cx="18" cy="18" r="15.5"/><circle id="rc" class="pr" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="0 100"/></svg><span id="rp"></span></div><button class="ib" id="st">⚙</button></div>
+<div class="card"><div class="lbl">Today’s focus</div><div id="ft" class="ftitle" contenteditable="true" spellcheck="false"></div><p class="fd">Tap the title to change it. Then tell ZINO what you need.</p><button class="big" id="startchat">Start chat</button></div>
+<div class="nx">Quick launch<div class="chips" id="qa"></div><div id="qn"></div></div>
+<div class="wk"><div class="wkh">This week <span id="wr"></span></div><div class="days" id="days"></div></div>
+</div>
+<div id="pill">Ask ZINO anything</div>
+<div id="chat"><header><button class="ib" id="bk">←</button><div id="orb"></div><h1 id="t">ZINO</h1><button class="ib" id="eye">👁</button><button class="ib" id="nw">New</button></header><div id="log"></div><div id="bar"><input id="in" autocomplete="off"><button id="go">Send</button></div></div>
+<div id="sh"><div id="card2"><b>Settings</b>
+<label>Theme</label><select id="th"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<label>Quick launch apps (comma separated)</label><input id="qaa">
+<label>AI provider</label><select id="prov"><option value="g">Gemini</option><option value="o">OpenAI-style (Groq, OpenRouter...)</option></select>
+<label>OpenAI-style address (https)</label><input id="url2">
+<label>OpenAI-style model</label><input id="m2">
+<label>OpenAI-style API key (stays on this phone)</label><input id="key2" type="password">
+<label>Gemini API key (stays on this phone)</label><input id="key" type="password"><div id="ks" style="font-size:13px;margin-top:6px"></div>
+<label>Gemini model</label><input id="model">
+<label>Backup model (used when Gemini is busy)</label><input id="bkm">
+<label>Floating ZINO orb (shows over other apps)</label><div class="row"><button id="ob1" style="background:var(--bubU);color:#fff">Turn on</button><button id="ob2" style="background:var(--chip)">Turn off</button></div><div id="os" style="font-size:13px;margin-top:6px;color:var(--sub)"></div>
+<label>Speak replies out loud</label><select id="sp"><option value="1">On</option><option value="0">Off</option></select>
+<label>Voice engine</label><select id="ve"><option value="p">Phone voice</option><option value="f">Fish Audio</option></select>
+<label>Fish Audio API key (stays on this phone)</label><input id="fk" type="password">
+<label>Fish voice ID (reference_id)</label><input id="fid">
+<label>Fish model</label><input id="fm">
+<label>Voice speed</label><input id="vr" type="range" min="0.6" max="1.6" step="0.1">
+<label>Voice pitch</label><input id="vp" type="range" min="0.6" max="1.6" step="0.1">
+<div class="row"><button id="vt" style="background:var(--chip)">Test voice</button></div>
+<label>Mode</label><select id="mode"><option value="z">ZINO</option><option value="c">ZINO CODE (kids)</option></select>
+<label>Contacts, one per line: Name: +15551234567</label><textarea id="ct" rows="3"></textarea>
+<div class="row"><button id="sv" style="background:var(--bubU);color:#fff">Save</button><button id="cl" style="background:var(--chip)">Close</button></div>
+</div></div>
+<script src="app.js"></script></body></html>
