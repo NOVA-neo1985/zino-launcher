@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),N=window.ZinoNative,pend={},AS=/assist=1/.test(location.search);
 const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],busy=false,prov=ls.get('prov','g'),oaUrl=ls.get('oaurl','https://api.groq.com/openai/v1/chat/completions'),oaModel=ls.get('oam','llama-3.3-70b-versatile');
+let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],busy=false,prov=ls.get('prov','g'),oaUrl=ls.get('oaurl','https://api.groq.com/openai/v1/chat/completions'),oaModel=ls.get('oam','llama-3.3-70b-versatile'),preset=ls.get('preset','groq'),web=ls.get('web','auto');
 try{hist=JSON.parse(ls.get('hist','[]'))}catch(e){}
 if(!Array.isArray(hist))hist=[];
 const CODE_SYS=`You are ZINO CODE, a friendly coding helper for kids and beginners. Make coding feel fun, not scary.
@@ -8,12 +8,14 @@ Rules: 1) Short, simple sentences. Explain any tech word in one line. 2) Explain
 Modes: Bug Hunt = give a short piece of code with one sneaky bug and let the user find it. Tiny Steps = explain code line by line. Mini Project = guide a small project one step at a time.
 Tone: warm, encouraging, a little silly, never bossy. Put code in code blocks.`;
 function contacts(){return ls.get('ct','').split('\n').map(l=>{const i=l.indexOf(':');return i>0?[l.slice(0,i).trim(),l.slice(i+1).replace(/[^\d+]/g,'')]:null}).filter(c=>c&&c[0]&&c[1])}
-function sys(){if(mode==='c')return CODE_SYS;const n=contacts().map(c=>c[0]).join(', ');return 'You are ZINO, a warm, clear assistant. Keep answers short and easy to read on a phone, in plain text only. You can control the phone with tags on their own final line: [[open:App Name]] opens any installed app; [[alarm:HH:MM|label]] sets an alarm in 24-hour time; [[yt:search words]] searches YouTube; [[sms:Name|message]], [[wa:Name|message]] and [[call:Name]] prepare a text, WhatsApp message or call for the user to tap. Use them only when asked. Saved contacts: '+(n||'none')+'. Never invent contacts. If the user shares a screenshot of their screen, look at it and help with what they ask, briefly.'}
+function sys(){if(mode==='c')return CODE_SYS;const n=contacts().map(c=>c[0]).join(', ');return 'Today is '+new Date().toDateString()+'. You are ZINO, a warm, clear assistant. Keep answers short and easy to read on a phone, in plain text only. You can control the phone with tags on their own final line: [[open:App Name]] opens any installed app; [[alarm:HH:MM|label]] sets an alarm in 24-hour time; [[yt:search words]] searches YouTube; [[sms:Name|message]], [[wa:Name|message]] and [[call:Name]] prepare a text, WhatsApp message or call for the user to tap. Use [[remember:short fact]] when the user shares a lasting fact about themselves or asks you to remember something, and [[forget:text]] to remove it. Use the other tags only when asked. Saved contacts: '+(n||'none')+'. Never invent contacts. If the user shares a screenshot of their screen, look at it and help with what they ask, briefly.'+memTxt()}
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function fmt(t){return esc(t).replace(/```[a-z]*\n?([\s\S]*?)```/g,(m,c)=>'<pre>'+c+'</pre>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
 function add(c,t,h){const d=document.createElement('div');d.className='m '+c;if(h)d.innerHTML=h;else d.textContent=t;$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
 function show(d,items){const w=document.createElement('div');w.className='acts';items.filter(Boolean).forEach(a=>{if(a.note){const p=document.createElement('div');p.textContent=a.note;d.appendChild(p)}else{const e=document.createElement('a');e.textContent=a.label;e.href=a.href;w.appendChild(e)}});if(w.children.length)d.appendChild(w)}
 function act(k,v){
+ if(k==='remember'){addMem(v);return{note:'🧠 I’ll remember that.'}}
+ if(k==='forget'){forgetMem(v);return{note:'🧠 Forgotten.'}}
  if(k==='open'){const r=JSON.parse(N.openApp(v));if(r.ok&&AS)setTimeout(()=>N.closeAssist(),700);return r.ok?{note:'Opening '+r.label+'…'}:{note:'I could not find “'+v+'” on this phone.'+(r.suggest.length?' Did you mean '+r.suggest.join(', ')+'?':'')}}
  if(k==='alarm'){const m=v.match(/^(\d{1,2}):(\d{2})\s*(?:\|(.*))?$/);if(!m||+m[1]>23||+m[2]>59)return null;N.setAlarm(+m[1],+m[2],(m[3]||'ZINO alarm').trim());if(AS)setTimeout(()=>N.closeAssist(),900);return{note:'Alarm set for '+m[1].padStart(2,'0')+':'+m[2]}}
  if(k==='yt')return{label:'Search YouTube: '+v,href:'https://www.youtube.com/results?search_query='+encodeURIComponent(v)};
@@ -32,20 +34,23 @@ function send(text,img){
  text=text.trim();if(busy||!text)return;if(N&&N.stopSpeak)N.stopSpeak();$('#in').value='';add('u',img?'👁 '+text:text);
  const m=!img&&mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(.+?)(?:\s+app)?(?:\s+please)?[.!?]*$/i);
  if(m&&m[1].split(/\s+/).length<=4){const d=add('a','');show(d,[act('open',m[1])]);return}
- const pv=img?(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
- hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>');
+ const rm=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?remember (?:that )?(.{3,160})$/i);if(rm){addMem(rm[1]);add('a','🧠 Got it, I’ll remember that.');return}
+ const fg=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?forget (?:that )?(.{3,160})$/i);if(fg){forgetMem(fg[1]);add('a','🧠 Done, forgotten.');return}
+ const pv=img?(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;
+ const useWeb=pv==='g'&&!img&&mode==='z'&&(web==='always'||(web==='auto'&&/\b(today|tonight|latest|news|current|currently|recent|price|weather|score|scores|who won|release|released|forecast|stock|trending|this week|202\d)\b/i.test(text)));const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
+ hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>'+(useWeb?' Searching the web…':''));
  const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
  const cts=win.map(x=>({role:x.r==='u'?'user':'model',parts:[{text:x.t}]}));
  if(img)cts[cts.length-1].parts.push({inline_data:{mime_type:'image/jpeg',data:img}});
- const body=JSON.stringify({system_instruction:{parts:[{text:sys()}]},contents:cts});
+ const body=JSON.stringify(Object.assign({system_instruction:{parts:[{text:sys()}]},contents:cts},useWeb?{tools:[{google_search:{}}]}:{}));
  let tries=0,mdl=model,done=false,stop=0;const BK=ls.get('bk','gemini-2.5-flash-lite');
  const handle=r=>{try{busy=false;let j={};try{j=JSON.parse(r.body)}catch(e){}
   const em=(j.error&&j.error.message)||'';
   if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':r.code===503?'Gemini is overloaded right now. Try again in a minute.':(pv==='o'?'AI error ':'Gemini error ')+r.code+(em?': '+em:'');return}
   let out;if(pv==='o'){const ch=(j.choices||[])[0]||{};out=String((ch.message||{}).content||'').trim();if(!out)out='(No answer from the AI: '+(ch.finish_reason||'empty reply')+')'}else{const cd=(j.candidates||[])[0]||{};out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')'}
   const items=[];
-  if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
-  out=out||'Done.';hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
+  if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call|remember|forget):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
+  out=out||'Done.';if(pv==='g'){const gm=((j.candidates||[])[0]||{}).groundingMetadata||{};(gm.groundingChunks||[]).map(c=>c&&c.web).filter(Boolean).slice(0,3).forEach(s=>items.push({label:'🔗 '+String(s.title||'source').slice(0,40),href:s.uri}))}hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
   w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
  const msgs=[{role:'system',content:sys()}].concat(win.map(x=>({role:x.r==='u'?'user':'assistant',content:x.t})));
  if(img){const l=msgs[msgs.length-1];l.content=[{type:'text',text:l.content},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+img}}]}
@@ -64,9 +69,39 @@ function fresh(){hist=[];ls.set('hist','[]');render()}
 $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
 $('#nw').onclick=fresh;
-$('#st').onclick=()=>{$('#th').value=ls.get('theme','auto');$('#sp').value=ls.get('speak','1');$('#ve').value=ls.get('veng','p');$('#fid').value=ls.get('fid','');$('#fm').value=ls.get('fm','s2.1-pro');$('#fk').value='';$('#fk').placeholder=N&&N.hasKeyFor&&N.hasKeyFor('fish')?'••••••••••••••••':'Paste key';$('#vr').value=ls.get('vr','1');$('#vp').value=ls.get('vp','1');$('#qaa').value=ls.get('qa','YouTube, Spotify, Chrome, Camera');$('#prov').value=prov;$('#url2').value=oaUrl;$('#m2').value=oaModel;$('#key2').value='';$('#key2').placeholder=N&&N.hasKeyFor&&N.hasKeyFor('oa')?'••••••••••••••••':'Paste key';$('#model').value=model;$('#bkm').value=ls.get('bk','gemini-2.5-flash-lite');$('#mode').value=mode;$('#ct').value=ls.get('ct','');$('#key').value='';const hk=N&&N.hasKey();$('#key').placeholder=hk?'••••••••••••••••':'Paste your key';$('#ks').textContent=hk?'✓ A key is saved on this phone. Paste a new one only to replace it.':'No key saved yet.';$('#sh').classList.add('on')};
+const PRE={groq:{u:'https://api.groq.com/openai/v1/chat/completions',m:'llama-3.3-70b-versatile'},or:{u:'https://openrouter.ai/api/v1/chat/completions',m:'openrouter/auto'},custom:{u:'',m:''}};
+function getMem(){try{const a=JSON.parse(ls.get('mem','[]'));return Array.isArray(a)?a.map(String):[]}catch(e){return[]}}
+function setMem(a){ls.set('mem',JSON.stringify(a.slice(-40)))}
+function addMem(f){f=String(f).trim().slice(0,160);if(!f)return;const a=getMem().filter(x=>x.toLowerCase()!==f.toLowerCase());a.push(f);setMem(a)}
+function forgetMem(q){q=String(q).trim().toLowerCase();if(!q)return;setMem(getMem().filter(x=>!x.toLowerCase().includes(q)))}
+function memTxt(){const a=getMem();return mode==='z'&&a.length?' What you remember about the user (use it naturally, never recite it): '+a.join('; ')+'.':''}
+function kstate(i,s,has){$('#'+i).value='';$('#'+i).placeholder=has?'••••••••••••••••':'Paste key';$('#'+s).textContent=has?'✓ Saved on this phone. Paste a new one only to replace it.':'No key saved yet.'}
+function keyState(){kstate('key','ks',!!(N&&N.hasKey&&N.hasKey()));kstate('key2','ks2',!!(N&&N.hasKeyFor&&N.hasKeyFor('oa')));kstate('fk','ksf',!!(N&&N.hasKeyFor&&N.hasKeyFor('fish')))}
+function provUI(){const o=$('#prov').value==='o';$('#pg').style.display=o?'none':'block';$('#po').style.display=o?'block':'none'}
+function openSet(){const s=(i,v)=>{$('#'+i).value=v};s('prov',prov);s('preset',preset);s('url2',oaUrl);s('m2',oaModel);s('model',model);s('bkm',ls.get('bk','gemini-2.5-flash-lite'));s('web',web);s('mem',getMem().join('\n'));s('mode',mode);s('ct',ls.get('ct',''));s('th',ls.get('theme','auto'));s('qaa',ls.get('qa','YouTube, Spotify, Chrome, Camera'));s('sp',ls.get('speak','1'));s('ve',ls.get('veng','p'));s('fid',ls.get('fid',''));s('fm',ls.get('fm','s2.1-pro'));s('vr',ls.get('vr','1'));s('vp',ls.get('vp','1'));$('#svmsg').textContent='';$('#ts').textContent='';keyState();provUI();$('#sh').classList.add('on')}
+function saveAll(){const msg=[];
+ const k=$('#key').value.trim();if(k){if(N&&N.setKey){N.setKey(k);msg.push(N.hasKey()?'✓ Gemini key saved':'✗ Gemini key did not save')}else msg.push('✗ Update the app to save keys')}
+ const k2=$('#key2').value.trim();if(k2){if(N&&N.setKeyFor){N.setKeyFor('oa',k2);msg.push(N.hasKeyFor('oa')?'✓ Key saved':'✗ Key did not save')}else msg.push('✗ Update the app to save keys')}
+ const fk=$('#fk').value.trim();if(fk&&N&&N.setKeyFor){N.setKeyFor('fish',fk);msg.push(N.hasKeyFor('fish')?'✓ Fish key saved':'✗ Fish key did not save')}
+ prov=$('#prov').value;ls.set('prov',prov);preset=$('#preset').value;ls.set('preset',preset);
+ oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
+ model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');web=$('#web').value;ls.set('web',web);
+ setMem($('#mem').value.split('\n').map(s=>s.trim().slice(0,160)).filter(Boolean));
+ ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
+ ls.set('qa',$('#qaa').value.slice(0,300));ls.set('ct',$('#ct').value.slice(0,2000));
+ const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);theme();chips();ui();if(ch)fresh();keyState();
+ return msg.length?msg.join(' · '):'✓ Saved'}
+function testConn(){saveAll();const ts=$('#ts');ts.textContent='Testing…';const id='t'+Date.now();
+ pend[id]=r=>{let j={};try{j=JSON.parse(r.body)}catch(e){}const em=(j.error&&j.error.message)||'';ts.textContent=r.code===200?'✓ Connection works':('✗ '+(r.code===0?'No internet: '+r.body:'Error '+r.code+(em?': '+em:''))).slice(0,170)};
+ setTimeout(()=>{if(pend[id]){delete pend[id];ts.textContent='✗ No answer after 25 seconds'}},25000);
+ try{if(prov==='o')N.askCompat(id,oaUrl,JSON.stringify({model:oaModel,messages:[{role:'user',content:'Reply with OK'}]}));else N.ask(id,model,JSON.stringify({contents:[{role:'user',parts:[{text:'Reply with OK'}]}]}))}catch(e){delete pend[id];ts.textContent='✗ '+e.message}}
+$('#st').onclick=openSet;
+$('#sv').onclick=()=>{const m=saveAll();$('#svmsg').textContent=m;if(!m.includes('✗'))setTimeout(()=>$('#sh').classList.remove('on'),900)};
+$('#tp').onclick=testConn;
+$('#prov').onchange=provUI;
+$('#preset').onchange=()=>{const p=PRE[$('#preset').value];if(p&&p.u){$('#url2').value=p.u;$('#m2').value=p.m}};
 $('#cl').onclick=()=>$('#sh').classList.remove('on');
-$('#sv').onclick=()=>{ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');const fk=$('#fk').value.trim();if(fk&&N&&N.setKeyFor)N.setKeyFor('fish',fk);ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();ls.set('qa',$('#qaa').value.slice(0,300));theme();chips();const k=$('#key').value.trim();if(k&&N)N.setKey(k);prov=$('#prov').value;ls.set('prov',prov);oaUrl=$('#url2').value.trim()||'https://api.groq.com/openai/v1/chat/completions';ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||'llama-3.3-70b-versatile';ls.set('oam',oaModel);const k2=$('#key2').value.trim();if(k2&&N&&N.setKeyFor)N.setKeyFor('oa',k2);model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');ls.set('ct',$('#ct').value.slice(0,2000));const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);ui();if(ch)fresh();if(k&&N){$('#ks').textContent='✓ Key saved on this phone';setTimeout(()=>$('#sh').classList.remove('on'),1000)}else $('#sh').classList.remove('on')};
+
 function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
 function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
 function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
