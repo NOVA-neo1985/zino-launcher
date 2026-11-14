@@ -13,6 +13,15 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.Manifest
+import android.accessibilityservice.AccessibilityService
+import android.content.pm.PackageManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.view.Display
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
@@ -237,6 +246,100 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         return false
     }
 
+    private var rec: SpeechRecognizer? = null
+
+    private fun js(code: String) {
+        ctx.runOnUiThread { web.evaluateJavascript(code, null) }
+    }
+
+    @JavascriptInterface
+    fun startListening(): String {
+        if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ctx.runOnUiThread { ctx.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 55) }
+            return "perm"
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(ctx)) return "none"
+        ctx.runOnUiThread {
+            try {
+                tts?.stop()
+                player?.stop()
+            } catch (e: Exception) {
+            }
+            rec?.destroy()
+            val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+            r.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(p: Bundle?) {
+                    js("window.onListening&&window.onListening()")
+                }
+
+                override fun onBeginningOfSpeech() {}
+
+                override fun onRmsChanged(v: Float) {}
+
+                override fun onBufferReceived(b: ByteArray?) {}
+
+                override fun onEndOfSpeech() {}
+
+                override fun onError(e: Int) {
+                    js("window.onSttErr&&window.onSttErr(" + e + ")")
+                }
+
+                override fun onResults(b: Bundle?) {
+                    val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                    js("window.onHeard&&window.onHeard(" + JSONObject.quote(t) + ")")
+                }
+
+                override fun onPartialResults(b: Bundle?) {
+                    val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                    js("window.onPartial&&window.onPartial(" + JSONObject.quote(t) + ")")
+                }
+
+                override fun onEvent(t: Int, p: Bundle?) {}
+            })
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            r.startListening(i)
+            rec = r
+        }
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun stopListening() {
+        ctx.runOnUiThread {
+            try {
+                rec?.stopListening()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun accessOn(): Boolean = ZinoAccess.inst != null
+
+    @JavascriptInterface
+    fun openAccessibility() {
+        ctx.runOnUiThread {
+            ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    @JavascriptInterface
+    fun setAuto(on: Boolean) {
+        sp.edit().putBoolean("auto_screen", on).apply()
+    }
+
+    @JavascriptInterface
+    fun getAuto(): Boolean = sp.getBoolean("auto_screen", false)
+
+    @JavascriptInterface
+    fun takeShotText(): String {
+        val s = ShotStore.text ?: ""
+        ShotStore.text = null
+        return s
+    }
+
     @JavascriptInterface
     fun hasKeyFor(w: String): Boolean = (sp.getString("key_" + w, "") ?: "").isNotEmpty()
 
@@ -374,7 +477,7 @@ class AssistActivity : Activity() {
             }
         }
         setContentView(web)
-        val q = if (intent.getBooleanExtra("shot", false)) "?assist=1&shot=1" else "?assist=1"
+        val q = if (intent.getBooleanExtra("shot", false)) "?assist=1&shot=1" else if (intent.getBooleanExtra("auto", false)) "?assist=1&auto=1" else "?assist=1"
         web.loadUrl("file:///android_asset/index.html" + q)
     }
 
@@ -429,6 +532,26 @@ class OverlayService : Service() {
         addOrb()
     }
 
+    private fun openCard() {
+        val auto = getSharedPreferences("zino", Context.MODE_PRIVATE).getBoolean("auto_screen", false)
+        val acc = ZinoAccess.inst
+        if (auto && acc != null && Build.VERSION.SDK_INT >= 30) {
+            orb?.visibility = View.INVISIBLE
+            Handler(Looper.getMainLooper()).postDelayed({
+                ShotStore.text = acc.screenText()
+                acc.shot { b64 ->
+                    ShotStore.b64 = b64
+                    orb?.visibility = View.VISIBLE
+                    startActivity(Intent(this@OverlayService, AssistActivity::class.java)
+                        .putExtra("auto", b64.isNotEmpty())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }, 150)
+        } else {
+            startActivity(Intent(this, AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
     private fun addOrb() {
         val d = resources.displayMetrics.density
         val size = (56 * d).toInt()
@@ -470,10 +593,7 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        startActivity(Intent(this, AssistActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
+                    if (!moved) openCard()
                     true
                 }
                 else -> false
@@ -499,6 +619,9 @@ class OverlayService : Service() {
 object ShotStore {
     @Volatile
     var b64: String? = null
+
+    @Volatile
+    var text: String? = null
 }
 
 class CaptureService : Service() {
@@ -552,10 +675,10 @@ class CaptureService : Service() {
                         val bmp = Bitmap.createBitmap(w + rowPad / plane.pixelStride, h, Bitmap.Config.ARGB_8888)
                         bmp.copyPixelsFromBuffer(plane.buffer)
                         val crop = Bitmap.createBitmap(bmp, 0, 0, w, h)
-                        val scale = 1024f / maxOf(w, h)
+                        val scale = 1280f / maxOf(w, h)
                         val small = Bitmap.createScaledBitmap(crop, (w * scale).toInt(), (h * scale).toInt(), true)
                         val bos = ByteArrayOutputStream()
-                        small.compress(Bitmap.CompressFormat.JPEG, 70, bos)
+                        small.compress(Bitmap.CompressFormat.JPEG, 75, bos)
                         ShotStore.b64 = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
                     } catch (e: Exception) {
                         ShotStore.b64 = ""
@@ -574,3 +697,76 @@ class CaptureService : Service() {
         }, handler)
     }
 }
+
+class ZinoAccess : AccessibilityService() {
+    companion object {
+        @Volatile
+        var inst: ZinoAccess? = null
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        inst = this
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+
+    override fun onInterrupt() {}
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        inst = null
+        return super.onUnbind(intent)
+    }
+
+    fun screenText(): String {
+        val sb = StringBuilder()
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || sb.length > 1800 || depth > 25) return
+            val t = n.text?.toString() ?: n.contentDescription?.toString()
+            if (!t.isNullOrBlank() && n.isVisibleToUser) {
+                sb.append(t.trim().take(120)).append(" | ")
+            }
+            for (i in 0 until n.childCount) {
+                walk(n.getChild(i), depth + 1)
+            }
+        }
+        try {
+            walk(rootInActiveWindow, 0)
+        } catch (e: Exception) {
+        }
+        return sb.toString()
+    }
+
+    fun shot(cb: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) {
+            cb("")
+            return
+        }
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor,
+            object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(r: AccessibilityService.ScreenshotResult) {
+                    var out = ""
+                    try {
+                        val hw = Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)
+                        if (hw != null) {
+                            val sw = hw.copy(Bitmap.Config.ARGB_8888, false)
+                            val scale = minOf(1f, 1280f / maxOf(sw.width, sw.height))
+                            val small = Bitmap.createScaledBitmap(sw, (sw.width * scale).toInt(), (sw.height * scale).toInt(), true)
+                            val bos = ByteArrayOutputStream()
+                            small.compress(Bitmap.CompressFormat.JPEG, 75, bos)
+                            out = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
+                        }
+                        r.hardwareBuffer.close()
+                    } catch (e: Exception) {
+                    }
+                    cb(out)
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    cb("")
+                }
+            })
+    }
+}
+
+    
