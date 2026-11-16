@@ -7,7 +7,7 @@ window.addEventListener('load',function(){if(!window.ZINO_OK)window.zerr('app.js
 
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-:root{--bg:linear-gradient(180deg,#87aac2 0%,#cfdbe8 45%,#eef0f6 100%);--tx:#142033;--sub:#42526a;--card:rgba(255,255,255,.62);--ctx:#101826;--chip:rgba(255,255,255,.55);--bubA:rgba(255,255,255,.7);--bubU:#1d2f48;--inp:rgba(255,255,255,.72);--sh:#f2f5fa}
+:root{--bg:linear-gradient(180deg,#87aac2 0%,#cfdbe8 45%,#eef0f6 100%);--tx:#142033;--sub:#42526a;--card:rgba(255,255,255,.62);--ctx:#101826;--chip:rgba(255,255,255,.55);--bubA:rgba(255,255,255,.7);--bubU:#1d2f48;--inp:rgba(255,255,255,.72);--sh:#f2f5fa;--oh:220}
 body.dark{--bg:linear-gradient(180deg,#070b22 0%,#141a40 45%,#7d86b3 130%);--tx:#eef2ff;--sub:#aab4d8;--card:rgba(255,255,255,.9);--chip:rgba(255,255,255,.14);--bubA:rgba(255,255,255,.12);--bubU:#2a5cff;--inp:rgba(255,255,255,.12);--sh:#12172a}
 body{background:var(--bg) fixed;color:var(--tx);font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit}
@@ -31,7 +31,11 @@ h2{margin:0;font-size:32px;font-weight:600}.sub{color:var(--sub)}
 body.chat #home,body.chat #pill{display:none}
 #chat{display:none;flex:1;flex-direction:column;min-height:0}body.chat #chat{display:flex}
 header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
-#orb{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd2ff,#1f5bff 55%,#050b3a);box-shadow:0 0 16px #2a6bff88;animation:p 3s ease-in-out infinite}
+#orb,#hero{position:relative;flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 32% 26%,hsl(var(--oh) 100% 95%) 0,hsl(var(--oh) 95% 72%) 22%,hsl(var(--oh) 90% 52%) 58%,hsl(calc(var(--oh) + 30) 80% 20%) 100%);box-shadow:0 0 14px hsl(var(--oh) 90% 60% / .55),inset 0 -5px 9px hsl(calc(var(--oh) + 30) 80% 15% / .6);animation:breathe 4.5s ease-in-out infinite}
+#orb::after,#hero::after{content:"";position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 50%,hsl(var(--oh) 100% 75%) 72%,hsl(calc(var(--oh) + 60) 100% 82%) 88%,transparent 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));opacity:0;transition:opacity .4s}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes think{0%,100%{transform:scale(.93)}50%{transform:scale(1.12)}}
 @keyframes p{50%{transform:scale(1.12)}}h1{font-size:21px;margin:0;flex:1}
 #log{flex:1;overflow-y:auto;padding:8px 16px}
 .m{max-width:86%;margin:8px 0;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
@@ -51,14 +55,30 @@ body.assist #chat{flex:none;height:62%;margin:0 10px 12px;border-radius:28px;bac
 body.assist{justify-content:flex-end}
 #eye{display:none}body.assist #eye{display:block}
 .think{display:inline-flex;align-items:center;gap:6px;padding:6px 2px}
-.think i{width:9px;height:9px;border-radius:50%;background:currentColor;opacity:.4;animation:tk 1.2s infinite ease-in-out}
+.think i{width:9px;height:9px;border-radius:50%;background:hsl(var(--oh) 90% 60%);box-shadow:0 0 8px hsl(var(--oh) 90% 60% / .8);opacity:.4;animation:tk 1.2s infinite ease-in-out}
 .think i:nth-child(2){animation-delay:.15s}.think i:nth-child(3){animation-delay:.3s}
 @keyframes tk{0%,80%,100%{transform:translateY(0) scale(.7);opacity:.3}40%{transform:translateY(-7px) scale(1);opacity:1}}
-body.busy #orb{animation:p .7s ease-in-out infinite;box-shadow:0 0 28px #6aaeffcc}
+body.busy #orb{animation:think 1.3s ease-in-out infinite}
+body.busy #orb::after{opacity:1;animation:spin 1.1s linear infinite}
+body.listen #orb::after{opacity:.9;animation:spin 3s linear infinite}
+body.st-mono #orb{filter:grayscale(1)}
 details{border-top:1px solid rgba(128,128,128,.25);padding:4px 0}summary{font-weight:700;padding:12px 0;cursor:pointer}
 .st{font-size:13px;margin-top:6px;color:var(--sub)}
 #mic{background:var(--bubU);color:#fff;border:0;border-radius:22px;padding:0 14px;font-size:17px}#mic.on{background:#b3263e;animation:p .8s ease-in-out infinite}
+body.st-lav{--bg:linear-gradient(180deg,#cdbdf2 0%,#e8dbe0 55%,#f7e2a4 115%);--bubU:#3a2f66}
+body.st-lav.dark{--bg:linear-gradient(180deg,#17161d 0%,#2b2535 60%,#6a5226 135%);--bubU:#b9852a}
+body.st-vio{--bg:linear-gradient(180deg,#efe8fc 0%,#f7f3ff 60%,#fff 120%);--bubU:#6a4be0}
+body.st-vio.dark{--bg:linear-gradient(180deg,#120f28 0%,#231a4d 70%,#3d2c82 135%);--bubU:#7a5cff}
+body.st-mono{--bg:linear-gradient(180deg,#dcdcdf,#f6f6f7);--bubU:#232326}
+body.st-mono.dark{--bg:linear-gradient(180deg,#0b0b0d,#1b1b1f 70%,#3a3a40 135%);--bubU:#55555c}
+#hero{display:none;position:fixed;left:50%;top:20%;width:120px;height:120px;margin-left:-60px;z-index:5;animation:heropop .7s cubic-bezier(.2,.9,.3,1.25),breathe 4.5s ease-in-out .7s infinite}
+#hero::after{inset:-10px}
+body.wake #hero{display:block}body.wake #hero::after{opacity:.9;animation:spin 2.4s linear infinite}
+@keyframes heropop{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+body.assist.wake #chat{animation:rise .4s ease-out}
 </style></head><body>
+<div id="hero"></div>
 <div id="home">
 <div class="top"><div><h2>Today</h2><div class="sub" id="dt"></div></div><div class="ring"><svg viewBox="0 0 36 36"><circle class="tr" cx="18" cy="18" r="15.5"/><circle id="rc" class="pr" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="0 100"/></svg><span id="rp"></span></div><button class="ib" id="st">⚙</button></div>
 <div class="card"><div class="lbl">Today’s focus</div><div id="ft" class="ftitle" contenteditable="true" spellcheck="false"></div><p class="fd">Tap the title to change it. Then tell ZINO what you need.</p><button class="big" id="startchat">Start chat</button></div>
@@ -103,13 +123,42 @@ details{border-top:1px solid rgba(128,128,128,.25);padding:4px 0}summary{font-we
 <div class="row"><button id="acc" style="background:var(--bubU);color:#fff">Turn on in Accessibility</button></div><div class="st" id="accs"></div>
 <div class="st">When on, tapping the orb takes a screenshot first and attaches it to your next message. Nothing is sent until you send a message.</div>
 </details>
+<details><summary>🎙 Hey ZINO</summary>
+<label>Listen for “Hey ZINO” (works with the screen on or off)</label><select id="wk"><option value="0">Off</option><option value="1">On</option></select>
+<div class="st" id="wks"></div>
+<div class="st">Needs the floating orb permission and the microphone. Uses battery and shows a notification. In Android settings set ZINO's battery to No restrictions and turn on Autostart. Speech recognition may be processed by Google unless you download the offline speech pack.</div>
+</details>
+<details><summary>🎮 Game control</summary>
+<label>Allow ZINO to control games with touch gestures</label><select id="gc"><option value="0">Off</option><option value="1">On</option></select>
+<label>Walk speed (studs per second)</label><input id="gspd" type="number" min="1" max="100">
+<div class="st" id="gcs"></div>
+<div class="st">Setup: turn ZINO off and on again in Accessibility after this update. Open your game, tap the orb and say "calibrate", then tap the joystick center and the jump button. Try: "move 3 studs forward", "jump", "turn left 90".</div>
+</details>
+<details><summary>🎮 Game control</summary>
+<label>Let ZINO play on his own (free will)</label><select id="gfw"><option value="0">Off</option><option value="1">On</option></select>
+<label>Game app package</label><input id="gpk">
+<label>Free will time limit (minutes, 1 to 30)</label><input id="gmin" type="number">
+<label>Left stick position (x% and y%)</label><div class="row"><input id="gsx" type="number"><input id="gsy" type="number"></div>
+<label>Jump button position (x% and y%)</label><div class="row"><input id="gjx" type="number"><input id="gjy" type="number"></div>
+<label>Walk speed (studs per second)</label><input id="gsps" type="number">
+<label>Camera turn sensitivity</label><input id="gcs" type="number">
+<label>Invert camera turn</label><select id="gci"><option value="0">No</option><option value="1">Yes</option></select>
+<div class="st">Free will only runs inside the game app, stops when you leave it, when time is up, or the moment you tap the floating orb (it turns red while ZINO is playing). It never opens menus, chat or shops.</div>
+</details>
 <details><summary>📱 Phone</summary>
 <label>Floating ZINO orb (shows over other apps)</label><div class="row"><button id="ob1" style="background:var(--bubU);color:#fff">Turn on</button><button id="ob2" style="background:var(--chip)">Turn off</button></div><div class="st" id="os"></div>
 <label>Quick launch apps (comma separated)</label><input id="qaa">
 <label>Contacts, one per line: Name: +15551234567</label><textarea id="ct" rows="3"></textarea>
 </details>
-<details><summary>🎨 Look and mode</summary>
-<label>Theme</label><select id="th"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<details><summary>🎨 Look and orb</summary>
+<label>Style</label><select id="sty"><option value="ocean">Ocean</option><option value="lav">Lavender Gold</option><option value="vio">Violet Glass</option><option value="mono">Mono</option></select>
+<label>Light or dark</label><select id="th"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<label>Orb color</label><select id="oc"><option value="">Match style</option><option value="220">Blue</option><option value="270">Purple</option><option value="325">Pink</option><option value="150">Green</option><option value="42">Gold</option><option value="2">Red</option></select>
+<label>Floating orb size</label><select id="osz"><option value="44">Small</option><option value="56">Medium</option><option value="72">Large</option><option value="88">Extra large</option></select>
+</details>
+<details><summary>🎭 Personality and mode</summary>
+<label>ZINO's personality</label><select id="pers"><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="sarcastic">Sarcastic</option><option value="chaotic">Chaotic</option><option value="genius">Genius</option><option value="custom">Custom</option></select>
+<label>Custom personality (used when Custom is chosen)</label><textarea id="pc" rows="3"></textarea>
 <label>Mode</label><select id="mode"><option value="z">ZINO</option><option value="c">ZINO CODE (kids)</option></select>
 </details>
 <div class="st" id="svmsg" style="font-weight:600"></div>
