@@ -36,8 +36,6 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.widget.TextView
 import android.widget.Toast
 import android.graphics.Bitmap
@@ -93,7 +91,7 @@ class MainActivity : Activity() {
             }
         }
         setContentView(web)
-        web.loadUrl("file:///android_asset/index.html")
+web.loadUrl("file:///android_asset/index.html")
     }
 }
 
@@ -180,7 +178,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
 
     @JavascriptInterface
     fun startOverlay(): String {
-        if (!Settings.canDrawOverlays(ctx)) {
+if (!Settings.canDrawOverlays(ctx)) {
             ctx.runOnUiThread {
                 ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + ctx.packageName)))
@@ -246,7 +244,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
                 fishErr(e.message ?: "network error")
             }
         }.start()
-}
+    }
 
     @JavascriptInterface
     fun takeShot(): String {
@@ -267,7 +265,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
     private var rec: SpeechRecognizer? = null
 
     private fun js(code: String) {
-        ctx.runOnUiThread { web.evaluateJavascript(code, null) }
+ctx.runOnUiThread { web.evaluateJavascript(code, null) }
     }
 
     @JavascriptInterface
@@ -369,17 +367,21 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
     @JavascriptInterface
     fun game(json: String): String {
         val z = ZinoAccess.inst ?: return "noaccess"
-        return z.runGame(json)
+        return try {
+            z.runGame(json)
+        } catch (e: Exception) {
+            "bad"
+        }
     }
 
     @JavascriptInterface
-fun stopGame() {
+    fun stopGame() {
         ZinoAccess.inst?.stopGame()
     }
 
     @JavascriptInterface
     fun setOrb(hue: Double, gray: Boolean, size: Int) {
-        sp.edit().putFloat("orb_hue", hue.toFloat()).putBoolean("orb_gray", gray).putInt("orb_size", size).apply()
+sp.edit().putFloat("orb_hue", hue.toFloat()).putBoolean("orb_gray", gray).putInt("orb_size", size).apply()
         ctx.runOnUiThread { OverlayService.inst?.rebuild() }
     }
 
@@ -418,6 +420,32 @@ fun stopGame() {
     fun accessOn(): Boolean = ZinoAccess.inst != null
 
     @JavascriptInterface
+    fun launchPkg(pkg: String): Boolean {
+        val li = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.runOnUiThread {
+            try {
+                ctx.startActivity(li)
+            } catch (e: Exception) {
+            }
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun calJson(): String {
+        val key = if (sp.contains("g_land_stick_x") && sp.contains("g_land_jump_x")) "land"
+        else if (sp.contains("g_port_stick_x") && sp.contains("g_port_jump_x")) "port"
+        else return "{}"
+        return JSONObject()
+            .put("sx", sp.getFloat("g_" + key + "_stick_x", 0.15f).toDouble())
+            .put("sy", sp.getFloat("g_" + key + "_stick_y", 0.7f).toDouble())
+            .put("jx", sp.getFloat("g_" + key + "_jump_x", 0.88f).toDouble())
+            .put("jy", sp.getFloat("g_" + key + "_jump_y", 0.72f).toDouble())
+            .toString()
+    }
+
+    @JavascriptInterface
     fun openAccessibility() {
         ctx.runOnUiThread {
             ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -451,10 +479,10 @@ fun stopGame() {
     fun askCompat(id: String, url: String, body: String) {
         val key = sp.getString("key_oa", "") ?: ""
         Thread {
-            val out = try{
+            val out = try {
                 if (!url.startsWith("https://")) throw Exception("The address must start with https://")
                 val c = URL(url).openConnection() as HttpURLConnection
-                c.requestMethod = "POST"
+c.requestMethod = "POST"
                 c.connectTimeout = 20000
                 c.readTimeout = 60000
                 c.doOutput = true
@@ -534,7 +562,7 @@ fun stopGame() {
         val key = sp.getString("key", "") ?: ""
         Thread {
             val out = try {
-                val c = URL("https://generativelanguage.googleapis.com/v1beta/models/" +
+val c = URL("https://generativelanguage.googleapis.com/v1beta/models/" +
                     Uri.encode(model) + ":generateContent").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
                 c.connectTimeout = 20000
@@ -545,7 +573,7 @@ fun stopGame() {
                 c.outputStream.use { it.write(body.toByteArray()) }
                 val code = c.responseCode
                 val s = if (code in 200..299) c.inputStream else c.errorStream
-                JSONObject().put("code", code).put("body", s.bufferedReader().readText()).toString()
+                JSONObject().put("code", code).put("body", s?.bufferedReader()?.readText() ?: "").toString()
             } catch (e: Exception) {
                 JSONObject().put("code", 0).put("body", e.message ?: "network error").toString()
             }
@@ -738,7 +766,7 @@ class OverlayService : Service() {
         val v = OrbView(this, sp.getFloat("orb_hue", 220f), sp.getBoolean("orb_gray", false))
         val lp = WindowManager.LayoutParams(size, size,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START
         lp.x = lastX
@@ -787,7 +815,7 @@ class OverlayService : Service() {
         wm = getSystemService(WindowManager::class.java)
         v.scaleX = 0f
         v.scaleY = 0f
- wm?.addView(v, lp)
+        wm?.addView(v, lp)
         v.animate().scaleX(1f).scaleY(1f).setDuration(450).setInterpolator(OvershootInterpolator(2f)).start()
         orb = v
     }
@@ -825,6 +853,7 @@ object ShotStore {
 class CaptureService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
+    @Suppress("DEPRECATION")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("zino_capture", "ZINO screen", NotificationManager.IMPORTANCE_MIN))
@@ -838,7 +867,8 @@ class CaptureService : Service() {
             startForeground(2, n)
         }
         val code = intent?.getIntExtra("code", 0) ?: 0
-        val data = intent?.getParcelableExtra<Intent>("data")
+        val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra("data", Intent::class.java)
+        else intent?.getParcelableExtra<Intent>("data")
         if (data == null) {
             stopSelf()
             return START_NOT_STICKY
@@ -860,7 +890,7 @@ class CaptureService : Service() {
         val handler = Handler(Looper.getMainLooper())
         mp.registerCallback(object : MediaProjection.Callback() {}, handler)
         val vd = mp.createVirtualDisplay("zino", w, h, dm.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
+DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
         var done = false
         reader.setOnImageAvailableListener({ r ->
             if (!done) {
@@ -929,16 +959,7 @@ class ZinoAccess : AccessibilityService() {
         val p = Path()
         p.moveTo(x1, y1)
         if (x1 != x2 || y1 != y2) p.lineTo(x2, y2)
-        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0L, ms)).build()
-        dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(d: GestureDescription?) {
-                done()
-            }
-
-            override fun onCancelled(d: GestureDescription?) {
-                done()
-            }
-        }, null)
+        send(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0L, ms)).build(), done)
     }
 
     private fun tap(x: Float, y: Float, done: () -> Unit) {
@@ -950,28 +971,12 @@ class ZinoAccess : AccessibilityService() {
         p1.moveTo(x1, y1)
         p1.lineTo(x2, y2)
         val s1 = GestureDescription.StrokeDescription(p1, 0L, ramp, true)
-        dispatchGesture(GestureDescription.Builder().addStroke(s1).build(),
-            object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(d: GestureDescription?) {
-                    val p2 = Path()
-                    p2.moveTo(x2, y2)
-                    val s2 = s1.continueStroke(p2, 0L, maxOf(holdMs, 1L), false)
-                    dispatchGesture(GestureDescription.Builder().addStroke(s2).build(),
-                        object : AccessibilityService.GestureResultCallback() {
-                            override fun onCompleted(d2: GestureDescription?) {
-                                done()
-                            }
-
-                            override fun onCancelled(d2: GestureDescription?) {
-                                done()
-                            }
-                        }, null)
-                }
-
-                override fun onCancelled(d: GestureDescription?) {
-                    done()
-                }
-            }, null)
+        fire(GestureDescription.Builder().addStroke(s1).build(), {
+            val p2 = Path()
+            p2.moveTo(x2, y2)
+            val s2 = s1.continueStroke(p2, 0L, maxOf(holdMs, 1L), false)
+            fire(GestureDescription.Builder().addStroke(s2).build(), done, done)
+        }, done)
     }
 
     @Suppress("DEPRECATION")
@@ -982,13 +987,16 @@ class ZinoAccess : AccessibilityService() {
         val h = dm.heightPixels.toFloat()
         val key = if (w > h) "land" else "port"
         val sp = getSharedPreferences("zino", Context.MODE_PRIVATE)
-        if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x")) return "nocal"
+if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x")) return "nocal"
         val sx = sp.getFloat("g_" + key + "_stick_x", 0.15f) * w
         val sy = sp.getFloat("g_" + key + "_stick_y", 0.75f) * h
         val jx = sp.getFloat("g_" + key + "_jump_x", 0.88f) * w
         val jy = sp.getFloat("g_" + key + "_jump_y", 0.8f) * h
         val arr = JSONArray(json)
-        val id = ++gameId  || i >= arr.length() || i >= 8) return
+        val id = ++gameId
+        val r = 0.12f * minOf(w, h)
+        fun step(i: Int) {
+            if (id != gameId || i >= arr.length() || i >= 8) return
             val s = arr.getJSONObject(i)
             val next: () -> Unit = { gh.postDelayed({ step(i + 1) }, 120L) }
             when (s.optString("a")) {
@@ -1038,17 +1046,21 @@ class ZinoAccess : AccessibilityService() {
     private fun stroke(path: Path, dur: Long, cont: Boolean) =
         GestureDescription.StrokeDescription(path, 0, maxOf(dur, 1L), cont)
 
-    private fun send(g: GestureDescription, done: () -> Unit) {
+    private fun fire(g: GestureDescription, onOk: () -> Unit, onFail: () -> Unit) {
         val ok = dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(d: GestureDescription?) {
-                done()
+                onOk()
             }
 
             override fun onCancelled(d: GestureDescription?) {
-                done()
+                onFail()
             }
         }, null)
-        if (!ok) done()
+        if (!ok) onFail()
+    }
+
+    private fun send(g: GestureDescription, done: () -> Unit) {
+        fire(g, done, done)
     }
 
     fun tapAt(x: Float, y: Float, done: () -> Unit) {
@@ -1069,12 +1081,12 @@ class ZinoAccess : AccessibilityService() {
         p1.moveTo(cx, cy)
         p1.lineTo(tx, ty)
         val s1 = stroke(p1, 120, true)
-        send(GestureDescription.Builder().addStroke(s1).build()) {
+        fire(GestureDescription.Builder().addStroke(s1).build(), {
             val p2 = Path()
             p2.moveTo(tx, ty)
             val s2 = s1.continueStroke(p2, 0, maxOf(holdMs, 1L), false)
-            send(GestureDescription.Builder().addStroke(s2).build(), done)
-        }
+            fire(GestureDescription.Builder().addStroke(s2).build(), done, done)
+        }, done)
     }
 
     fun runPlan(steps: JSONArray, delayMs: Long, done: () -> Unit) {
@@ -1085,7 +1097,7 @@ class ZinoAccess : AccessibilityService() {
                 done()
                 return
             }
-            val s = steps.getJSONObject(i)
+val s = steps.getJSONObject(i)
             val go = { next(i + 1) }
             when (s.optString("t")) {
                 "hold" -> {
@@ -1166,7 +1178,7 @@ class ZinoAccess : AccessibilityService() {
                         }
                         r.hardwareBuffer.close()
                     } catch (e: Exception) {
-                    }
+}
                     cb(out)
                 }
 
@@ -1284,11 +1296,10 @@ class WakeService : Service() {
             }
             rec = null
         } else {
-again(1200L)
+            again(1200L)
         }
     }
-
-    private fun again(ms: Long) {
+private fun again(ms: Long) {
         h.removeCallbacksAndMessages(null)
         h.postDelayed({ listen() }, ms)
     }
@@ -1361,7 +1372,7 @@ again(1200L)
 
     override fun onDestroy() {
         inst = null
-        h.removeCallbacksAndMessages(null)
+       h.removeCallbacksAndMessages(null)
         try {
             rec?.destroy()
         } catch (e: Exception) {
@@ -1496,7 +1507,7 @@ object GameAgent {
 
     private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
         try {
-            val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":700,"say":"Walking toward the red door"}.
+val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":700,"say":"Walking toward the red door"}.
 Actions: move (d is forward, back, left or right; ms from 200 to 2000), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
 Play like a curious, careful player working toward the goal. Keep your character safe and avoid falling off edges.
 NEVER tap or open the Roblox menu, chat, shop, store, avatar editor, settings, friends, login, or any purchase, Robux, premium or subscription screen. If you see any of those, or a loading or error screen, or anything confusing, reply with {"a":"stop","why":"..."}.
@@ -1524,3 +1535,6 @@ Always include a short "say" field describing what you are doing."""
             return if (out.startsWith("[")) JSONArray(out).getJSONObject(0) else JSONObject(out)
         } catch (e: Exception) {
             return null
+        }
+    }
+}
