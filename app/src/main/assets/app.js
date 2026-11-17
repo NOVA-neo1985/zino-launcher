@@ -24,7 +24,7 @@ function act(k,v){
  const i=v.indexOf('|'),nm=k==='call'?v:(i>0?v.slice(0,i):v),c=contacts().find(x=>x[0].toLowerCase()===nm.trim().toLowerCase());
  if(!c)return{note:'No saved number for '+nm.trim()+'. Add it in Settings.'};
  const body=i>0?v.slice(i+1).trim():'';
- if(k==='call')return{label:'Call '+c[0],href:'tel:'+c[1]};
+if(k==='call')return{label:'Call '+c[0],href:'tel:'+c[1]};
  if(k==='wa')return{label:'WhatsApp '+c[0]+(body?': '+body.slice(0,60):''),href:'https://wa.me/'+c[1].replace(/\D/g,'')+'?text='+encodeURIComponent(body)};
  return{label:'Text '+c[0]+(body?': '+body.slice(0,60):''),href:'sms:'+c[1]+'?&body='+encodeURIComponent(body)}}
 function applyVoice(){if(N&&N.setVoiceTune)N.setVoiceTune(+ls.get('vr','1'),+ls.get('vp','1'))}
@@ -34,6 +34,8 @@ window.onFishErr=m=>add('e','Fish Audio: '+m);
 window.onAsk=(id,s)=>{const f=pend[id];delete pend[id];if(f)f(JSON.parse(s))};
 function send(text,img){
  text=text.trim();if(busy||!text)return;let scr='';if(!img&&pendImg&&mode==='z'&&!/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run|remember|forget)\b/i.test(text)){img=pendImg;scr=pendTxt;pendImg='';pendTxt=''}if(N&&N.stopSpeak)N.stopSpeak();$('#in').value='';add('u',img?'👁 '+text:text);
+ const fw=!img&&mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:(stop (?:playing|free will|the game))|(?:free will|play (?:on your own|by yourself|alone|freely))\b[\s,:.-]*(.*))$/i);
+ if(fw){const t=fw[1]?stopFree():freeWill((fw[2]||'').trim());const d=add('a','');show(d,[t]);return}
  if(!img&&mode==='z'&&N&&/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:calibrate\b|move\b|walk\b|jump\b|(?:go|run)\s+(?:forwards?|ahead|backwards?|back|left|right)\b|turn\s+(?:left|right)\b)/i.test(text)){const bare=text.replace(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?/i,'');const t=/^calibrate\b/i.test(bare)?calib():runGame(bare);if(t){const d=add('a','');show(d,[t]);return}}
  const m=!img&&mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(.+?)(?:\s+app)?(?:\s+please)?[.!?]*$/i);
  if(m&&m[1].split(/\s+/).length<=4){const d=add('a','');show(d,[act('open',m[1])]);return}
@@ -52,7 +54,7 @@ function send(text,img){
   if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':r.code===503?'Gemini is overloaded right now. Try again in a minute.':(pv==='o'?'AI error ':'Gemini error ')+r.code+(em?': '+em:'');return}
   let out;if(pv==='o'){const ch=(j.choices||[])[0]||{};out=String((ch.message||{}).content||'').trim();if(!out)out='(No answer from the AI: '+(ch.finish_reason||'empty reply')+')'}else{const cd=(j.candidates||[])[0]||{};out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')'}
   const items=[];
-  if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call|remember|forget|game):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
+if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call|remember|forget|game):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
   out=out||'Done.';if(pv==='g'){const gm=((j.candidates||[])[0]||{}).groundingMetadata||{};(gm.groundingChunks||[]).map(c=>c&&c.web).filter(Boolean).slice(0,3).forEach(s=>items.push({label:'🔗 '+String(s.title||'source').slice(0,40),href:s.uri}))}hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
   w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
  const msgs=[{role:'system',content:sys()}].concat(win.map(x=>({role:x.r==='u'?'user':'assistant',content:x.t})));
@@ -81,19 +83,21 @@ function memTxt(){const a=getMem();return mode==='z'&&a.length?' What you rememb
 function kstate(i,s,has){$('#'+i).value='';$('#'+i).placeholder=has?'••••••••••••••••':'Paste key';$('#'+s).textContent=has?'✓ Saved on this phone. Paste a new one only to replace it.':'No key saved yet.'}
 function keyState(){kstate('key','ks',!!(N&&N.hasKey&&N.hasKey()));kstate('key2','ks2',!!(N&&N.hasKeyFor&&N.hasKeyFor('oa')));kstate('fk','ksf',!!(N&&N.hasKeyFor&&N.hasKeyFor('fish')))}
 function provUI(){const o=$('#prov').value==='o';$('#pg').style.display=o?'none':'block';$('#po').style.display=o?'block':'none'}
-function openSet(){const s=(i,v)=>{$('#'+i).value=v};s('prov',prov);s('preset',preset);s('url2',oaUrl);s('m2',oaModel);s('model',model);s('bkm',ls.get('bk','gemini-2.5-flash-lite'));s('web',web);s('mem',getMem().join('\n'));s('mode',mode);s('ct',ls.get('ct',''));s('th',ls.get('theme','auto'));s('qaa',ls.get('qa','YouTube, Spotify, Chrome, Camera'));s('sp',ls.get('speak','1'));s('ve',ls.get('veng','p'));s('fid',ls.get('fid',''));s('fm',ls.get('fm','s2.1-pro'));s('vr',ls.get('vr','1'));s('vp',ls.get('vp','1'));s('auto',N&&N.getAuto&&N.getAuto()?'1':'0');s('sty',ls.get('sty','ocean'));s('oc',ls.get('oc',''));s('osz',ls.get('osz','56'));s('pers',ls.get('pers','friendly'));s('pc',ls.get('pc',''));s('wk',N&&N.wakeOn&&N.wakeOn()?'1':'0');s('gc',ls.get('gc','0'));s('gspd',ls.get('gspd','16'));$('#wks').textContent=N&&N.wakeOn&&N.wakeOn()?'✓ Listening for Hey ZINO':'Off';$('#gcs').textContent='Calibration: '+(N&&N.calState?N.calState():'unknown');$('#accs').textContent=N&&N.accessOn&&N.accessOn()?'✓ Accessibility is on':'Accessibility is off. Tap the button, find ZINO, and turn it on.';$('#svmsg').textContent='';$('#ts').textContent='';keyState();provUI();$('#sh').classList.add('on')}
+function openSet(){const s=(i,v)=>{$('#'+i).value=v};s('prov',prov);s('preset',preset);s('url2',oaUrl);s('m2',oaModel);s('model',model);s('bkm',ls.get('bk','gemini-2.5-flash-lite'));s('web',web);s('mem',getMem().join('\n'));s('mode',mode);s('ct',ls.get('ct',''));s('th',ls.get('theme','auto'));s('qaa',ls.get('qa','YouTube, Spotify, Chrome, Camera'));s('sp',ls.get('speak','1'));s('ve',ls.get('veng','p'));s('fid',ls.get('fid',''));s('fm',ls.get('fm','s2.1-pro'));s('vr',ls.get('vr','1'));s('vp',ls.get('vp','1'));s('auto',N&&N.getAuto&&N.getAuto()?'1':'0');s('sty',ls.get('sty','ocean'));s('oc',ls.get('oc',''));s('osz',ls.get('osz','56'));s('pers',ls.get('pers','friendly'));s('pc',ls.get('pc',''));s('wk',N&&N.wakeOn&&N.wakeOn()?'1':'0');s('gc',ls.get('gc','0'));s('gspd',ls.get('gspd','16'));s('gfw',ls.get('gfw','0'));s('gpk',ls.get('gpk','com.roblox.client'));s('gmin',ls.get('gmin','10'));s('gsx',ls.get('gsx','15'));s('gsy',ls.get('gsy','70'));s('gjx',ls.get('gjx','88'));s('gjy',ls.get('gjy','72'));s('gcs',ls.get('gcsens','15'));s('gci',ls.get('gci','0'));$('#wks').textContent=N&&N.wakeOn&&N.wakeOn()?'✓ Listening for Hey ZINO':'Off';$('#gcst').textContent='Calibration: '+(N&&N.calState?N.calState():'unknown')+(N&&N.agentOn&&N.agentOn()?' · ZINO is playing now':'');$('#accs').textContent=N&&N.accessOn&&N.accessOn()?'✓ Accessibility is on':'Accessibility is off. Tap the button, find ZINO, and turn it on.';$('#svmsg').textContent='';$('#ts').textContent='';keyState();provUI();$('#sh').classList.add('on')}
 function saveAll(){const msg=[];
  const k=$('#key').value.trim();if(k){if(N&&N.setKey){N.setKey(k);msg.push(N.hasKey()?'✓ Gemini key saved':'✗ Gemini key did not save')}else msg.push('✗ Update the app to save keys')}
  const k2=$('#key2').value.trim();if(k2){if(N&&N.setKeyFor){N.setKeyFor('oa',k2);msg.push(N.hasKeyFor('oa')?'✓ Key saved':'✗ Key did not save')}else msg.push('✗ Update the app to save keys')}
  const fk=$('#fk').value.trim();if(fk&&N&&N.setKeyFor){N.setKeyFor('fish',fk);msg.push(N.hasKeyFor('fish')?'✓ Fish key saved':'✗ Fish key did not save')}
  prov=$('#prov').value;ls.set('prov',prov);preset=$('#preset').value;ls.set('preset',preset);
- oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
+oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
  model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');web=$('#web').value;ls.set('web',web);
  setMem($('#mem').value.split('\n').map(s=>s.trim().slice(0,160)).filter(Boolean));
  ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
  if(N&&N.setAuto)N.setAuto($('#auto').value==='1');
  ls.set('sty',$('#sty').value);ls.set('oc',$('#oc').value);ls.set('osz',$('#osz').value);ls.set('pers',$('#pers').value);ls.set('pc',$('#pc').value.slice(0,300));applyLook();pushOrb();
  ls.set('gc',$('#gc').value);ls.set('gspd',String(Math.max(1,+$('#gspd').value||16)));
+ const pc=(id,d)=>String(Math.min(100,Math.max(0,isNaN(parseFloat($('#'+id).value))?d:parseFloat($('#'+id).value))));
+ ls.set('gfw',$('#gfw').value);ls.set('gpk',$('#gpk').value.trim()||'com.roblox.client');ls.set('gmin',String(Math.min(30,Math.max(1,Math.round(+$('#gmin').value||10)))));ls.set('gsx',pc('gsx',15));ls.set('gsy',pc('gsy',70));ls.set('gjx',pc('gjx',88));ls.set('gjy',pc('gjy',72));ls.set('gcsens',String(Math.max(1,+$('#gcs').value||15)));ls.set('gci',$('#gci').value);
  if(N&&N.startWake){if($('#wk').value==='1'&&!N.wakeOn()){const r=N.startWake();msg.push(r==='ok'?'✓ Hey ZINO is on':r==='perm'?'✗ Allow the microphone, then Save again':r==='overlay'?'✗ Turn on the floating orb permission first (Phone section)':'✗ Hey ZINO did not start')}else if($('#wk').value==='0'&&N.wakeOn())N.stopWake()}
  ls.set('qa',$('#qaa').value.slice(0,300));ls.set('ct',$('#ct').value.slice(0,2000));
  const nm=$('#mode').value,ch=nm!==mode;mode=nm;ls.set('mode',mode);theme();chips();ui();if(ch)fresh();keyState();
@@ -117,6 +121,17 @@ function parseGame(l){l=l.trim();let m;
 function gameSteps(s){return String(s).split(/;|\band then\b|\bthen\b/i).flatMap(x=>parseGame(x)||[]).slice(0,8)}
 function runGame(s){if(ls.get('gc','0')!=='1')return{note:'Game control is off. Turn it on in Settings, Game control.'};const st=gameSteps(s);if(!st.length)return null;if(!N||!N.game)return{note:'Game control needs the newest app version.'};const r=N.game(JSON.stringify(st));if(r==='ok'){if(AS)setTimeout(()=>N.closeAssist(),250);return{note:'🎮 On it.'}}return{note:r==='noaccess'?'Turn ZINO on in Accessibility first (turn it off and on again after updating).':r==='nocal'?'Calibrate first: open your game, tap the orb, and say “calibrate”.':'Could not run that.'}}
 function calib(){if(!N||!N.calibrate)return{note:'Calibration needs the newest app version.'};const r=N.calibrate();if(r==='ok'){if(AS)setTimeout(()=>N.closeAssist(),250);return{note:'Tap the joystick center, then the jump button.'}}return{note:r==='needorb'?'Turn on the floating orb first (Settings, Phone).':'Could not start calibration.'}}
+function freeWill(goal){
+if(!N||!N.agentStart)return{note:'Free will needs the newest app version.'};
+ if(ls.get('gfw','0')!=='1')return{note:'Free will is off. Turn it on in Settings, Game control.'};
+ const pk=ls.get('gpk','com.roblox.client').trim();
+ const cal={sx:+ls.get('gsx','15')/100,sy:+ls.get('gsy','70')/100,jx:+ls.get('gjx','88')/100,jy:+ls.get('gjy','72')/100,r:0.12,cs:+ls.get('gcsens','15')/10000,inv:ls.get('gci','0')==='1'};
+ try{Object.assign(cal,JSON.parse(N.calJson?N.calJson():'{}'))}catch(e){}
+ const g=goal||'Explore the game, stay safe and have fun';
+ const r=N.agentStart(g,Math.min(30,Math.max(1,+ls.get('gmin','10')||10)),ls.get('model','gemini-2.5-flash'),pk,JSON.stringify(cal));
+ if(r==='ok'){if(pk&&N.launchPkg)N.launchPkg(pk);if(AS)setTimeout(()=>N.closeAssist(),600);return{note:'🎮 Playing on my own. Tap the floating orb to stop me.'}}
+ return{note:r==='noaccess'?'Turn ZINO on in Accessibility first.':r==='noorb'?'Turn on the floating orb first (Settings, Phone).':r==='nokey'?'Add your Gemini key in Settings first.':r==='busy'?'I am already playing. Say “stop playing” to stop me.':'Could not start free will.'}}
+function stopFree(){if(N&&N.agentStop)N.agentStop();return{note:'🎮 Stopped.'}}
 $('#st').onclick=openSet;
 $('#sv').onclick=()=>{const m=saveAll();$('#svmsg').textContent=m;if(!m.includes('✗'))setTimeout(()=>$('#sh').classList.remove('on'),900)};
 $('#tp').onclick=testConn;
