@@ -8,4 +8,4 @@
     android:canTakeScreenshot="true"
     android:canPerformGestures="true"
     android:canPerformGestures="true"
-    android:notificationTimeout="100"
+    android:notificationTimeout="100" />
