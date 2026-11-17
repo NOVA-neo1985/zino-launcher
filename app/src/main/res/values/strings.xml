@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="zino_access_desc">Lets ZINO look at your screen when you open the orb. Nothing is sent until you send a message.</string>
+    <string name="zino_access_desc"></string>
 </resources>
