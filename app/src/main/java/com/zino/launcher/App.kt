@@ -1,5 +1,3 @@
-package com.zino.launcher
-
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Notification
@@ -124,7 +122,6 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         val m = maxOf(n.length, w.length)
         return if (m >= 4 && lev(n, w) * 100 / m <= 30) 30 else 0
     }
-
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var queued: String? = null
@@ -188,7 +185,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         ctx.startForegroundService(Intent(ctx, OverlayService::class.java))
         return "ok"
     }
- @JavascriptInterface
+
+    @JavascriptInterface
     fun stopOverlay() {
         ctx.stopService(Intent(ctx, OverlayService::class.java))
     }
@@ -244,8 +242,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
             }
         }.start()
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun takeShot(): String {
         val s = ShotStore.b64 ?: ""
         ShotStore.b64 = null
@@ -303,7 +300,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
                     val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                     js("window.onHeard&&window.onHeard(" + JSONObject.quote(t) + ")")
                 }
-override fun onPartialResults(b: Bundle?) {
+
+                override fun onPartialResults(b: Bundle?) {
                     val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                     js("window.onPartial&&window.onPartial(" + JSONObject.quote(t) + ")")
                 }
@@ -318,8 +316,7 @@ override fun onPartialResults(b: Bundle?) {
         }
         return "ok"
     }
-
-    @JavascriptInterface
+ @JavascriptInterface
     fun stopListening() {
         ctx.runOnUiThread {
             try {
@@ -394,8 +391,7 @@ override fun onPartialResults(b: Bundle?) {
         }
         return "ok"
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun agentStart(goal: String, minutes: Int, model: String, pkg: String, calJson: String): String {
         val key = sp.getString("key", "") ?: ""
         val cal = try {
@@ -454,8 +450,7 @@ override fun onPartialResults(b: Bundle?) {
     fun setAuto(on: Boolean) {
         sp.edit().putBoolean("auto_screen", on).apply()
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun getAuto(): Boolean = sp.getBoolean("auto_screen", false)
 
     @JavascriptInterface
@@ -499,7 +494,8 @@ override fun onPartialResults(b: Bundle?) {
             }
         }.start()
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun hasKey(): Boolean = (sp.getString("key", "") ?: "").isNotEmpty()
 
     @JavascriptInterface
@@ -536,8 +532,7 @@ override fun onPartialResults(b: Bundle?) {
         return JSONObject().put("ok", false)
             .put("suggest", JSONArray(scored.take(3).map { it.first })).toString()
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun setAlarm(h: Int, m: Int, msg: String): Boolean {
         val i = Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, h)
@@ -613,8 +608,7 @@ class AssistActivity : Activity() {
         super.onResume()
         WakeService.pause()
     }
-
-    override fun onDestroy() {
+override fun onDestroy() {
         WakeService.resume()
         super.onDestroy()
     }
@@ -684,8 +678,7 @@ class OverlayService : Service() {
         }
         addOrb()
     }
-
-    private fun openCard() {
+private fun openCard() {
         val auto = getSharedPreferences("zino", Context.MODE_PRIVATE).getBoolean("auto_screen", false)
         val acc = ZinoAccess.inst
         if (auto && acc != null && Build.VERSION.SDK_INT >= 30) {
@@ -704,7 +697,8 @@ class OverlayService : Service() {
             startActivity(Intent(this, AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-@Suppress("DEPRECATION")
+
+    @Suppress("DEPRECATION")
     fun calibrate() {
         val labels = listOf("stick" to "Tap the CENTER of your movement joystick", "jump" to "Tap your JUMP button")
         var i = 0
@@ -751,8 +745,7 @@ class OverlayService : Service() {
         }
         wm?.addView(tv, lp)
     }
-
-    private var lastX = 0
+private var lastX = 0
     private var lastY = -1
 
     private fun addOrb() {
@@ -825,8 +818,7 @@ class OverlayService : Service() {
         }
         addOrb()
     }
-
-    override fun onDestroy() {
+override fun onDestroy() {
         orb?.let {
             try {
                 wm?.removeView(it)
@@ -1022,7 +1014,7 @@ class ZinoAccess : AccessibilityService() {
                     }
                     hold(sx, sy, sx + dx * r, sy + dy * r, 90L, s.optLong("ms", 300L).coerceIn(50L, 20000L), next)
                 }
-                "jump" -> tap(jx, jy, next)
+"jump" -> tap(jx, jy, next)
                 "turn" -> {
                     val sign = if (s.optString("dir") == "left") -1f else 1f
                     val dist = sign * s.optDouble("deg", 90.0).toFloat() * 0.0028f * w
@@ -1068,8 +1060,7 @@ class ZinoAccess : AccessibilityService() {
     private fun send(g: GestureDescription, done: () -> Unit) {
         fire(g, done, done)
     }
-
-    fun tapAt(x: Float, y: Float, done: () -> Unit) {
+fun tapAt(x: Float, y: Float, done: () -> Unit) {
         val p = Path()
         p.moveTo(x, y)
         send(GestureDescription.Builder().addStroke(stroke(p, 60, false)).build(), done)
@@ -1081,7 +1072,8 @@ class ZinoAccess : AccessibilityService() {
         p.lineTo(x2, y2)
         send(GestureDescription.Builder().addStroke(stroke(p, ms, false)).build(), done)
     }
-fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () -> Unit) {
+
+    fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () -> Unit) {
         holdStroke(cx, cy, tx, ty, holdMs, done)
     }
 
@@ -1114,8 +1106,7 @@ fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () ->
         }
         h.postDelayed({ next(0) }, delayMs)
     }
-
-    fun runPlanBlocking(steps: JSONArray, timeoutMs: Long) {
+fun runPlanBlocking(steps: JSONArray, timeoutMs: Long) {
         val l = CountDownLatch(1)
         runPlan(steps, 0) { l.countDown() }
         l.await(timeoutMs, TimeUnit.MILLISECONDS)
@@ -1184,7 +1175,6 @@ fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () ->
             })
     }
 }
-
 class OrbView(ctx: Context, private val hue: Float, private val gray: Boolean) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var phase = 0f
@@ -1254,8 +1244,7 @@ class WakeService : Service() {
             inst?.hold(false)
         }
     }
-
-    private val h = Handler(Looper.getMainLooper())
+private val h = Handler(Looper.getMainLooper())
     private var rec: SpeechRecognizer? = null
     private var held = false
     private var fails = 0
@@ -1281,7 +1270,8 @@ class WakeService : Service() {
         }
         listen()
     }
-fun hold(on: Boolean) {
+
+    fun hold(on: Boolean) {
         held = on
         h.removeCallbacksAndMessages(null)
         if (on) {
@@ -1294,8 +1284,7 @@ fun hold(on: Boolean) {
             again(1200L)
         }
     }
-
-    private fun again(ms: Long) {
+private fun again(ms: Long) {
         h.removeCallbacksAndMessages(null)
         h.postDelayed({ listen() }, ms)
     }
@@ -1365,8 +1354,7 @@ fun hold(on: Boolean) {
             again(3000L)
         }
     }
-
-    override fun onDestroy() {
+override fun onDestroy() {
         inst = null
         h.removeCallbacksAndMessages(null)
         try {
@@ -1429,7 +1417,7 @@ object GameAgent {
                     Thread.sleep(1500)
                     continue
                 }
-                seen = true
+seen = true
                 off = 0
                 val b64 = a.shotBlocking()
                 if (b64.isEmpty()) {
