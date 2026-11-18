@@ -25,7 +25,7 @@ h2{margin:0;font-size:32px;font-weight:600}.sub{color:var(--sub)}
 .nx{margin-top:18px;font-weight:600}.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
 .chip{background:var(--chip);border:0;border-radius:999px;padding:10px 16px;font-weight:600}#qn{font-size:13px;color:var(--sub);min-height:18px}
 .wk{margin-top:16px}.wkh{display:flex;justify-content:space-between;font-weight:600;margin-bottom:10px}.wkh span{color:var(--sub);font-weight:400}
-days{display:flex;justify-content:space-between}.day{width:13%;text-align:center;padding:9px 0;border-radius:18px}.day small{display:block;color:var(--sub)}.day b{font-size:17px}
+.days{display:flex;justify-content:space-between}.day{width:13%;text-align:center;padding:9px 0;border-radius:18px}.day small{display:block;color:var(--sub)}.day b{font-size:17px}
 .day.on{background:var(--card);color:var(--ctx);box-shadow:0 4px 14px rgba(20,40,80,.15)}.day.on small{color:var(--ctx);opacity:.6}
 #pill{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--card);color:var(--ctx);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:13px 28px;border-radius:999px;font-weight:600;box-shadow:0 8px 24px rgba(20,40,80,.2)}
 body.chat #home,body.chat #pill{display:none}
@@ -133,14 +133,15 @@ body.assist.wake #chat{animation:rise .4s ease-out}
 <label>Walk speed (studs per second)</label><input id="gspd" type="number" min="1" max="100">
 <div class="st" id="gcst"></div>
 <div class="st">Setup: turn ZINO off and on again in Accessibility after this update. Open your game, tap the orb and say "calibrate", then tap the joystick center and the jump button. Try: "move 3 studs forward", "jump", "turn left 90".</div>
-<label>Let ZINO play on his own (free will)</label><select id="gfw"><option value="0">Off</option><option value="1">On</option></select>
+<label>Let ZINO play on his own (saying "free will" turns this on automatically)</label><select id="gfw"><option value="0">Off</option><option value="1">On</option></select>
 <label>Game app package</label><input id="gpk">
 <label>Free will time limit (minutes, 1 to 30)</label><input id="gmin" type="number" min="1" max="30">
-<label>Left stick position (x% and y%)</label><div class="row"><input id="gsx" type="number"><input id="gsy" type="number"></div>
+<div style="display:none"><label>Left stick position (x% and y%)</label><div class="row"><input id="gsx" type="number"><input id="gsy" type="number"></div>
 <label>Jump button position (x% and y%)</label><div class="row"><input id="gjx" type="number"><input id="gjy" type="number"></div>
+</div>
 <label>Camera turn sensitivity</label><input id="gcs" type="number">
 <label>Invert camera turn</label><select id="gci"><option value="0">No</option><option value="1">Yes</option></select>
-<div class="st">Start with "free will" or "play on your own" (you can add a goal, like "free will: collect coins"). Stop with "stop playing". Free will only runs inside the game app, stops when you leave it, when time is up, or the moment you tap the floating orb (it turns red while ZINO is playing). It never opens menus, chat or shops. If you calibrated, the calibrated stick and jump positions are used.</div>
+<div class="st">Start with "free will" or "play on your own" (you can add a goal, like "free will: collect coins"). Stop with "stop playing". Free will only runs inside the game app, stops when you leave it, when time is up, or the moment you tap the floating orb (it turns red while ZINO is playing). It never opens menus, chat or shops. Stick and jump positions come from your calibration automatically.</div>
 </details>
 <details><summary>📱 Phone</summary>
 <label>Floating ZINO orb (shows over other apps)</label><div class="row"><button id="ob1" style="background:var(--bubU);color:#fff">Turn on</button><button id="ob2" style="background:var(--chip)">Turn off</button></div><div class="st" id="os"></div>
