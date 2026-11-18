@@ -1,27 +1,3 @@
-package com.zino.launcher
-
-import android.annotation.SuppressLint
-import android.app.Activity
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
-import android.content.pm.ServiceInfo
-import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
-import android.os.Build
-import android.os.IBinder
-import android.provider.Settings
-import android.speech.tts.TextToSpeech
-import android.Manifest
-import android.accessibilityservice.AccessibilityService
-import android.content.pm.PackageManager
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
-import android.view.Display
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
@@ -170,7 +146,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
             }
         }
     }
- @JavascriptInterface
+
+    @JavascriptInterface
     fun closeAssist() {
         if (ctx is AssistActivity) ctx.runOnUiThread { ctx.finish() }
     }
@@ -187,8 +164,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         ctx.startForegroundService(Intent(ctx, OverlayService::class.java))
         return "ok"
     }
-
-    @JavascriptInterface
+ @JavascriptInterface
     fun stopOverlay() {
         ctx.stopService(Intent(ctx, OverlayService::class.java))
     }
@@ -251,7 +227,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         ShotStore.b64 = null
         return s
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun requestShot(): Boolean {
         if (ctx is AssistActivity) {
             ctx.runOnUiThread { ctx.askCapture() }
@@ -302,8 +279,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
                     val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                     js("window.onHeard&&window.onHeard(" + JSONObject.quote(t) + ")")
                 }
-
-                override fun onPartialResults(b: Bundle?) {
+override fun onPartialResults(b: Bundle?) {
                     val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                     js("window.onPartial&&window.onPartial(" + JSONObject.quote(t) + ")")
                 }
@@ -371,7 +347,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
             "bad"
         }
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun stopGame() {
         ZinoAccess.inst?.stopGame()
     }
@@ -634,6 +611,7 @@ class AssistActivity : Activity() {
         }
     }
 }
+
 class OverlayService : Service() {
     private var wm: WindowManager? = null
     private var orb: View? = null
@@ -702,8 +680,7 @@ class OverlayService : Service() {
             startActivity(Intent(this, AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-
-    @Suppress("DEPRECATION")
+@Suppress("DEPRECATION")
     fun calibrate() {
         val labels = listOf("stick" to "Tap the CENTER of your movement joystick", "jump" to "Tap your JUMP button")
         var i = 0
@@ -750,7 +727,8 @@ class OverlayService : Service() {
         }
         wm?.addView(tv, lp)
     }
-private var lastX = 0
+
+    private var lastX = 0
     private var lastY = -1
 
     private fun addOrb() {
@@ -1020,7 +998,7 @@ class ZinoAccess : AccessibilityService() {
                     }
                     hold(sx, sy, sx + dx * r, sy + dy * r, 90L, s.optLong("ms", 300L).coerceIn(50L, 20000L), next)
                 }
-  "jump" -> tap(jx, jy, next)
+                "jump" -> tap(jx, jy, next)
                 "turn" -> {
                     val sign = if (s.optString("dir") == "left") -1f else 1f
                     val dist = sign * s.optDouble("deg", 90.0).toFloat() * 0.0028f * w
@@ -1079,8 +1057,7 @@ class ZinoAccess : AccessibilityService() {
         p.lineTo(x2, y2)
         send(GestureDescription.Builder().addStroke(stroke(p, ms, false)).build(), done)
     }
-
-    fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () -> Unit) {
+fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () -> Unit) {
         holdStroke(cx, cy, tx, ty, holdMs, done)
     }
 
@@ -1151,7 +1128,8 @@ class ZinoAccess : AccessibilityService() {
         }
         return sb.toString()
     }
-fun shot(cb: (String) -> Unit) {
+
+    fun shot(cb: (String) -> Unit) {
         if (Build.VERSION.SDK_INT < 30) {
             cb("")
             return
@@ -1279,8 +1257,7 @@ class WakeService : Service() {
         }
         listen()
     }
-
-    fun hold(on: Boolean) {
+fun hold(on: Boolean) {
         held = on
         h.removeCallbacksAndMessages(null)
         if (on) {
@@ -1375,9 +1352,13 @@ class WakeService : Service() {
         super.onDestroy()
     }
 }
+
 object GameAgent {
     @Volatile
     var running = false
+
+    @Volatile
+    private var lastErr = ""
 
     fun stop(why: String) {
         if (!running) return
@@ -1439,7 +1420,8 @@ object GameAgent {
                 fails = 0
                 val reply = ask(key, model, goal, b64, recent)
                 if (reply == null) {
-                    Thread.sleep(8000)
+                    OverlayService.note("ZINO could not get a move (" + lastErr + "). Retrying...")
+                    Thread.sleep(6000)
                     continue
                 }
                 val act = reply.optString("a", "wait")
@@ -1452,8 +1434,8 @@ object GameAgent {
                 recent.add(act + " " + reply.optString("d", reply.optString("dir", "")))
                 steps++
                 val plan = planFor(reply, cal)
-                if (plan != null) a.runPlanBlocking(plan, 8000L)
-                Thread.sleep(2500)
+                if (plan != null) a.runPlanBlocking(plan, 9000L)
+                Thread.sleep(300)
             }
             if (running) stop("time is up")
         }.start()
@@ -1474,7 +1456,7 @@ object GameAgent {
                 val d = r.optString("d", "forward")
                 val ux = if (d == "left") -1.0 else if (d == "right") 1.0 else 0.0
                 val uy = if (d == "back") 1.0 else if (d == "forward") -1.0 else 0.0
-                val ms = r.optLong("ms", 600L).coerceIn(150L, 2500L)
+                val ms = r.optLong("ms", 4000L).coerceIn(300L, 5000L)
                 steps.put(JSONObject().put("t", "hold").put("cx", sx).put("cy", sy)
                     .put("ux", ux).put("uy", uy).put("r", rr).put("ms", ms))
             }
@@ -1498,11 +1480,10 @@ object GameAgent {
         }
         return steps
     }
-
-    private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
+private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
         try {
-            val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":700,"say":"Walking toward the red door"}.
-Actions: move (d is forward, back, left or right; ms from 200 to 2000), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
+            val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":4000,"say":"Walking toward the red door"}.
+Actions: move (d is forward, back, left or right; ms from 1500 to 5000, prefer walks of about 4000 and only short ones near edges or obstacles), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
 Play like a curious, careful player working toward the goal. Keep your character safe and avoid falling off edges.
 NEVER tap or open the Roblox menu, chat, shop, store, avatar editor, settings, friends, login, or any purchase, Robux, premium or subscription screen. If you see any of those, or a loading or error screen, or anything confusing, reply with {"a":"stop","why":"..."}.
 Always include a short "say" field describing what you are doing."""
@@ -1522,12 +1503,16 @@ Always include a short "say" field describing what you are doing."""
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("x-goog-api-key", key)
             c.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (c.responseCode !in 200..299) return null
+            if (c.responseCode !in 200..299) {
+                lastErr = "HTTP " + c.responseCode
+                return null
+            }
             val txt = c.inputStream.bufferedReader().readText()
             val out = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
                 .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
             return if (out.startsWith("[")) JSONArray(out).getJSONObject(0) else JSONObject(out)
         } catch (e: Exception) {
+            lastErr = e.javaClass.simpleName
             return null
         }
     }
