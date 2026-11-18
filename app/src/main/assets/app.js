@@ -24,7 +24,7 @@ function act(k,v){
  const i=v.indexOf('|'),nm=k==='call'?v:(i>0?v.slice(0,i):v),c=contacts().find(x=>x[0].toLowerCase()===nm.trim().toLowerCase());
  if(!c)return{note:'No saved number for '+nm.trim()+'. Add it in Settings.'};
  const body=i>0?v.slice(i+1).trim():'';
-if(k==='call')return{label:'Call '+c[0],href:'tel:'+c[1]};
+ if(k==='call')return{label:'Call '+c[0],href:'tel:'+c[1]};
  if(k==='wa')return{label:'WhatsApp '+c[0]+(body?': '+body.slice(0,60):''),href:'https://wa.me/'+c[1].replace(/\D/g,'')+'?text='+encodeURIComponent(body)};
  return{label:'Text '+c[0]+(body?': '+body.slice(0,60):''),href:'sms:'+c[1]+'?&body='+encodeURIComponent(body)}}
 function applyVoice(){if(N&&N.setVoiceTune)N.setVoiceTune(+ls.get('vr','1'),+ls.get('vp','1'))}
@@ -54,7 +54,7 @@ function send(text,img){
   if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':r.code===503?'Gemini is overloaded right now. Try again in a minute.':(pv==='o'?'AI error ':'Gemini error ')+r.code+(em?': '+em:'');return}
   let out;if(pv==='o'){const ch=(j.choices||[])[0]||{};out=String((ch.message||{}).content||'').trim();if(!out)out='(No answer from the AI: '+(ch.finish_reason||'empty reply')+')'}else{const cd=(j.candidates||[])[0]||{};out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')'}
   const items=[];
-if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call|remember|forget|game):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
+  if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call|remember|forget|game):\s*([^\]]{1,400})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
   out=out||'Done.';if(pv==='g'){const gm=((j.candidates||[])[0]||{}).groundingMetadata||{};(gm.groundingChunks||[]).map(c=>c&&c.web).filter(Boolean).slice(0,3).forEach(s=>items.push({label:'🔗 '+String(s.title||'source').slice(0,40),href:s.uri}))}hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
   w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
  const msgs=[{role:'system',content:sys()}].concat(win.map(x=>({role:x.r==='u'?'user':'assistant',content:x.t})));
@@ -89,10 +89,10 @@ function saveAll(){const msg=[];
  const k2=$('#key2').value.trim();if(k2){if(N&&N.setKeyFor){N.setKeyFor('oa',k2);msg.push(N.hasKeyFor('oa')?'✓ Key saved':'✗ Key did not save')}else msg.push('✗ Update the app to save keys')}
  const fk=$('#fk').value.trim();if(fk&&N&&N.setKeyFor){N.setKeyFor('fish',fk);msg.push(N.hasKeyFor('fish')?'✓ Fish key saved':'✗ Fish key did not save')}
  prov=$('#prov').value;ls.set('prov',prov);preset=$('#preset').value;ls.set('preset',preset);
-oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
+ oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
  model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');web=$('#web').value;ls.set('web',web);
  setMem($('#mem').value.split('\n').map(s=>s.trim().slice(0,160)).filter(Boolean));
- ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
+ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
  if(N&&N.setAuto)N.setAuto($('#auto').value==='1');
  ls.set('sty',$('#sty').value);ls.set('oc',$('#oc').value);ls.set('osz',$('#osz').value);ls.set('pers',$('#pers').value);ls.set('pc',$('#pc').value.slice(0,300));applyLook();pushOrb();
  ls.set('gc',$('#gc').value);ls.set('gspd',String(Math.max(1,+$('#gspd').value||16)));
@@ -122,8 +122,8 @@ function gameSteps(s){return String(s).split(/;|\band then\b|\bthen\b/i).flatMap
 function runGame(s){if(ls.get('gc','0')!=='1')return{note:'Game control is off. Turn it on in Settings, Game control.'};const st=gameSteps(s);if(!st.length)return null;if(!N||!N.game)return{note:'Game control needs the newest app version.'};const r=N.game(JSON.stringify(st));if(r==='ok'){if(AS)setTimeout(()=>N.closeAssist(),250);return{note:'🎮 On it.'}}return{note:r==='noaccess'?'Turn ZINO on in Accessibility first (turn it off and on again after updating).':r==='nocal'?'Calibrate first: open your game, tap the orb, and say “calibrate”.':'Could not run that.'}}
 function calib(){if(!N||!N.calibrate)return{note:'Calibration needs the newest app version.'};const r=N.calibrate();if(r==='ok'){if(AS)setTimeout(()=>N.closeAssist(),250);return{note:'Tap the joystick center, then the jump button.'}}return{note:r==='needorb'?'Turn on the floating orb first (Settings, Phone).':'Could not start calibration.'}}
 function freeWill(goal){
-if(!N||!N.agentStart)return{note:'Free will needs the newest app version.'};
- if(ls.get('gfw','0')!=='1')return{note:'Free will is off. Turn it on in Settings, Game control.'};
+ if(!N||!N.agentStart)return{note:'Free will needs the newest app version.'};
+ ls.set('gfw','1');ls.set('gc','1');
  const pk=ls.get('gpk','com.roblox.client').trim();
  const cal={sx:+ls.get('gsx','15')/100,sy:+ls.get('gsy','70')/100,jx:+ls.get('gjx','88')/100,jy:+ls.get('gjy','72')/100,r:0.12,cs:+ls.get('gcsens','15')/10000,inv:ls.get('gci','0')==='1'};
  try{Object.assign(cal,JSON.parse(N.calJson?N.calJson():'{}'))}catch(e){}
