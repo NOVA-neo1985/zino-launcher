@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             }
         }
         setContentView(web)
-web.loadUrl("file:///android_asset/index.html")
+        web.loadUrl("file:///android_asset/index.html")
     }
 }
 
@@ -170,15 +170,14 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
             }
         }
     }
-
-    @JavascriptInterface
+ @JavascriptInterface
     fun closeAssist() {
         if (ctx is AssistActivity) ctx.runOnUiThread { ctx.finish() }
     }
 
     @JavascriptInterface
     fun startOverlay(): String {
-if (!Settings.canDrawOverlays(ctx)) {
+        if (!Settings.canDrawOverlays(ctx)) {
             ctx.runOnUiThread {
                 ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + ctx.packageName)))
@@ -252,8 +251,7 @@ if (!Settings.canDrawOverlays(ctx)) {
         ShotStore.b64 = null
         return s
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun requestShot(): Boolean {
         if (ctx is AssistActivity) {
             ctx.runOnUiThread { ctx.askCapture() }
@@ -265,7 +263,7 @@ if (!Settings.canDrawOverlays(ctx)) {
     private var rec: SpeechRecognizer? = null
 
     private fun js(code: String) {
-ctx.runOnUiThread { web.evaluateJavascript(code, null) }
+        ctx.runOnUiThread { web.evaluateJavascript(code, null) }
     }
 
     @JavascriptInterface
@@ -373,15 +371,14 @@ ctx.runOnUiThread { web.evaluateJavascript(code, null) }
             "bad"
         }
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun stopGame() {
         ZinoAccess.inst?.stopGame()
     }
 
     @JavascriptInterface
     fun setOrb(hue: Double, gray: Boolean, size: Int) {
-sp.edit().putFloat("orb_hue", hue.toFloat()).putBoolean("orb_gray", gray).putInt("orb_size", size).apply()
+        sp.edit().putFloat("orb_hue", hue.toFloat()).putBoolean("orb_gray", gray).putInt("orb_size", size).apply()
         ctx.runOnUiThread { OverlayService.inst?.rebuild() }
     }
 
@@ -482,7 +479,7 @@ sp.edit().putFloat("orb_hue", hue.toFloat()).putBoolean("orb_gray", gray).putInt
             val out = try {
                 if (!url.startsWith("https://")) throw Exception("The address must start with https://")
                 val c = URL(url).openConnection() as HttpURLConnection
-c.requestMethod = "POST"
+                c.requestMethod = "POST"
                 c.connectTimeout = 20000
                 c.readTimeout = 60000
                 c.doOutput = true
@@ -501,8 +498,7 @@ c.requestMethod = "POST"
             }
         }.start()
     }
-
-    @JavascriptInterface
+@JavascriptInterface
     fun hasKey(): Boolean = (sp.getString("key", "") ?: "").isNotEmpty()
 
     @JavascriptInterface
@@ -562,7 +558,7 @@ c.requestMethod = "POST"
         val key = sp.getString("key", "") ?: ""
         Thread {
             val out = try {
-val c = URL("https://generativelanguage.googleapis.com/v1beta/models/" +
+                val c = URL("https://generativelanguage.googleapis.com/v1beta/models/" +
                     Uri.encode(model) + ":generateContent").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
                 c.connectTimeout = 20000
@@ -638,7 +634,6 @@ class AssistActivity : Activity() {
         }
     }
 }
-
 class OverlayService : Service() {
     private var wm: WindowManager? = null
     private var orb: View? = null
@@ -755,8 +750,7 @@ class OverlayService : Service() {
         }
         wm?.addView(tv, lp)
     }
-
-    private var lastX = 0
+private var lastX = 0
     private var lastY = -1
 
     private fun addOrb() {
@@ -766,7 +760,7 @@ class OverlayService : Service() {
         val v = OrbView(this, sp.getFloat("orb_hue", 220f), sp.getBoolean("orb_gray", false))
         val lp = WindowManager.LayoutParams(size, size,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START
         lp.x = lastX
@@ -890,7 +884,7 @@ class CaptureService : Service() {
         val handler = Handler(Looper.getMainLooper())
         mp.registerCallback(object : MediaProjection.Callback() {}, handler)
         val vd = mp.createVirtualDisplay("zino", w, h, dm.densityDpi,
-DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
         var done = false
         reader.setOnImageAvailableListener({ r ->
             if (!done) {
@@ -925,7 +919,6 @@ DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
         }, handler)
     }
 }
-
 class ZinoAccess : AccessibilityService() {
     companion object {
         @Volatile
@@ -967,16 +960,27 @@ class ZinoAccess : AccessibilityService() {
     }
 
     private fun hold(x1: Float, y1: Float, x2: Float, y2: Float, ramp: Long, holdMs: Long, done: () -> Unit) {
-        val p1 = Path()
-        p1.moveTo(x1, y1)
-        p1.lineTo(x2, y2)
-        val s1 = GestureDescription.StrokeDescription(p1, 0L, ramp, true)
-        fire(GestureDescription.Builder().addStroke(s1).build(), {
-            val p2 = Path()
-            p2.moveTo(x2, y2)
-            val s2 = s1.continueStroke(p2, 0L, maxOf(holdMs, 1L), false)
-            fire(GestureDescription.Builder().addStroke(s2).build(), done, done)
-        }, done)
+        holdStroke(x1, y1, x2, y2, holdMs, done)
+    }
+
+    // One unbroken touch: drag from the stick center to its edge, then keep the
+    // finger moving in small pushes past the edge so the stick stays fully held.
+    private fun holdStroke(x1: Float, y1: Float, x2: Float, y2: Float, holdMs: Long, done: () -> Unit) {
+        val d = dims()
+        val tx = x2.coerceIn(2f, d[0] - 2f)
+        val ty = y2.coerceIn(2f, d[1] - 2f)
+        val ox = (tx + (tx - x1) * 0.5f).coerceIn(2f, d[0] - 2f)
+        val oy = (ty + (ty - y1) * 0.5f).coerceIn(2f, d[1] - 2f)
+        val p = Path()
+        p.moveTo(x1, y1)
+        p.lineTo(tx, ty)
+        val loops = (holdMs / 120L).toInt().coerceIn(1, 200)
+        for (i in 0 until loops) {
+            p.lineTo(ox, oy)
+            p.lineTo(tx, ty)
+        }
+        send(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(p, 0L, 120L + holdMs)).build(), done)
     }
 
     @Suppress("DEPRECATION")
@@ -987,7 +991,7 @@ class ZinoAccess : AccessibilityService() {
         val h = dm.heightPixels.toFloat()
         val key = if (w > h) "land" else "port"
         val sp = getSharedPreferences("zino", Context.MODE_PRIVATE)
-if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x")) return "nocal"
+        if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x")) return "nocal"
         val sx = sp.getFloat("g_" + key + "_stick_x", 0.15f) * w
         val sy = sp.getFloat("g_" + key + "_stick_y", 0.75f) * h
         val jx = sp.getFloat("g_" + key + "_jump_x", 0.88f) * w
@@ -1016,7 +1020,7 @@ if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x"
                     }
                     hold(sx, sy, sx + dx * r, sy + dy * r, 90L, s.optLong("ms", 300L).coerceIn(50L, 20000L), next)
                 }
-                "jump" -> tap(jx, jy, next)
+  "jump" -> tap(jx, jy, next)
                 "turn" -> {
                     val sign = if (s.optString("dir") == "left") -1f else 1f
                     val dist = sign * s.optDouble("deg", 90.0).toFloat() * 0.0028f * w
@@ -1077,16 +1081,7 @@ if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x"
     }
 
     fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () -> Unit) {
-        val p1 = Path()
-        p1.moveTo(cx, cy)
-        p1.lineTo(tx, ty)
-        val s1 = stroke(p1, 120, true)
-        fire(GestureDescription.Builder().addStroke(s1).build(), {
-            val p2 = Path()
-            p2.moveTo(tx, ty)
-            val s2 = s1.continueStroke(p2, 0, maxOf(holdMs, 1L), false)
-            fire(GestureDescription.Builder().addStroke(s2).build(), done, done)
-        }, done)
+        holdStroke(cx, cy, tx, ty, holdMs, done)
     }
 
     fun runPlan(steps: JSONArray, delayMs: Long, done: () -> Unit) {
@@ -1097,7 +1092,7 @@ if (!sp.contains("g_" + key + "_stick_x") || !sp.contains("g_" + key + "_jump_x"
                 done()
                 return
             }
-val s = steps.getJSONObject(i)
+            val s = steps.getJSONObject(i)
             val go = { next(i + 1) }
             when (s.optString("t")) {
                 "hold" -> {
@@ -1156,8 +1151,7 @@ val s = steps.getJSONObject(i)
         }
         return sb.toString()
     }
-
-    fun shot(cb: (String) -> Unit) {
+fun shot(cb: (String) -> Unit) {
         if (Build.VERSION.SDK_INT < 30) {
             cb("")
             return
@@ -1178,7 +1172,7 @@ val s = steps.getJSONObject(i)
                         }
                         r.hardwareBuffer.close()
                     } catch (e: Exception) {
-}
+                    }
                     cb(out)
                 }
 
@@ -1299,7 +1293,8 @@ class WakeService : Service() {
             again(1200L)
         }
     }
-private fun again(ms: Long) {
+
+    private fun again(ms: Long) {
         h.removeCallbacksAndMessages(null)
         h.postDelayed({ listen() }, ms)
     }
@@ -1372,7 +1367,7 @@ private fun again(ms: Long) {
 
     override fun onDestroy() {
         inst = null
-       h.removeCallbacksAndMessages(null)
+        h.removeCallbacksAndMessages(null)
         try {
             rec?.destroy()
         } catch (e: Exception) {
@@ -1380,7 +1375,6 @@ private fun again(ms: Long) {
         super.onDestroy()
     }
 }
-
 object GameAgent {
     @Volatile
     var running = false
@@ -1507,7 +1501,7 @@ object GameAgent {
 
     private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
         try {
-val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":700,"say":"Walking toward the red door"}.
+            val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":700,"say":"Walking toward the red door"}.
 Actions: move (d is forward, back, left or right; ms from 200 to 2000), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
 Play like a curious, careful player working toward the goal. Keep your character safe and avoid falling off edges.
 NEVER tap or open the Roblox menu, chat, shop, store, avatar editor, settings, friends, login, or any purchase, Robux, premium or subscription screen. If you see any of those, or a loading or error screen, or anything confusing, reply with {"a":"stop","why":"..."}.
