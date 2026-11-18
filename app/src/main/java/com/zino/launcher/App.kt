@@ -1,3 +1,5 @@
+package com.zino.launcher
+
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Notification
@@ -122,6 +124,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         val m = maxOf(n.length, w.length)
         return if (m >= 4 && lev(n, w) * 100 / m <= 30) 30 else 0
     }
+
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var queued: String? = null
@@ -242,7 +245,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
             }
         }.start()
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun takeShot(): String {
         val s = ShotStore.b64 ?: ""
         ShotStore.b64 = null
@@ -316,7 +320,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         }
         return "ok"
     }
- @JavascriptInterface
+
+    @JavascriptInterface
     fun stopListening() {
         ctx.runOnUiThread {
             try {
@@ -391,7 +396,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         }
         return "ok"
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun agentStart(goal: String, minutes: Int, model: String, pkg: String, calJson: String): String {
         val key = sp.getString("key", "") ?: ""
         val cal = try {
@@ -450,7 +456,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
     fun setAuto(on: Boolean) {
         sp.edit().putBoolean("auto_screen", on).apply()
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun getAuto(): Boolean = sp.getBoolean("auto_screen", false)
 
     @JavascriptInterface
@@ -532,7 +539,8 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         return JSONObject().put("ok", false)
             .put("suggest", JSONArray(scored.take(3).map { it.first })).toString()
     }
-@JavascriptInterface
+
+    @JavascriptInterface
     fun setAlarm(h: Int, m: Int, msg: String): Boolean {
         val i = Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, h)
@@ -608,7 +616,8 @@ class AssistActivity : Activity() {
         super.onResume()
         WakeService.pause()
     }
-override fun onDestroy() {
+
+    override fun onDestroy() {
         WakeService.resume()
         super.onDestroy()
     }
@@ -678,7 +687,8 @@ class OverlayService : Service() {
         }
         addOrb()
     }
-private fun openCard() {
+
+    private fun openCard() {
         val auto = getSharedPreferences("zino", Context.MODE_PRIVATE).getBoolean("auto_screen", false)
         val acc = ZinoAccess.inst
         if (auto && acc != null && Build.VERSION.SDK_INT >= 30) {
@@ -745,7 +755,8 @@ private fun openCard() {
         }
         wm?.addView(tv, lp)
     }
-private var lastX = 0
+
+    private var lastX = 0
     private var lastY = -1
 
     private fun addOrb() {
@@ -818,7 +829,8 @@ private var lastX = 0
         }
         addOrb()
     }
-override fun onDestroy() {
+
+    override fun onDestroy() {
         orb?.let {
             try {
                 wm?.removeView(it)
@@ -913,6 +925,7 @@ class CaptureService : Service() {
         }, handler)
     }
 }
+
 class ZinoAccess : AccessibilityService() {
     companion object {
         @Volatile
@@ -1014,7 +1027,7 @@ class ZinoAccess : AccessibilityService() {
                     }
                     hold(sx, sy, sx + dx * r, sy + dy * r, 90L, s.optLong("ms", 300L).coerceIn(50L, 20000L), next)
                 }
-"jump" -> tap(jx, jy, next)
+                "jump" -> tap(jx, jy, next)
                 "turn" -> {
                     val sign = if (s.optString("dir") == "left") -1f else 1f
                     val dist = sign * s.optDouble("deg", 90.0).toFloat() * 0.0028f * w
@@ -1060,7 +1073,8 @@ class ZinoAccess : AccessibilityService() {
     private fun send(g: GestureDescription, done: () -> Unit) {
         fire(g, done, done)
     }
-fun tapAt(x: Float, y: Float, done: () -> Unit) {
+
+    fun tapAt(x: Float, y: Float, done: () -> Unit) {
         val p = Path()
         p.moveTo(x, y)
         send(GestureDescription.Builder().addStroke(stroke(p, 60, false)).build(), done)
@@ -1106,7 +1120,8 @@ fun tapAt(x: Float, y: Float, done: () -> Unit) {
         }
         h.postDelayed({ next(0) }, delayMs)
     }
-fun runPlanBlocking(steps: JSONArray, timeoutMs: Long) {
+
+    fun runPlanBlocking(steps: JSONArray, timeoutMs: Long) {
         val l = CountDownLatch(1)
         runPlan(steps, 0) { l.countDown() }
         l.await(timeoutMs, TimeUnit.MILLISECONDS)
@@ -1175,6 +1190,7 @@ fun runPlanBlocking(steps: JSONArray, timeoutMs: Long) {
             })
     }
 }
+
 class OrbView(ctx: Context, private val hue: Float, private val gray: Boolean) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var phase = 0f
@@ -1244,7 +1260,8 @@ class WakeService : Service() {
             inst?.hold(false)
         }
     }
-private val h = Handler(Looper.getMainLooper())
+
+    private val h = Handler(Looper.getMainLooper())
     private var rec: SpeechRecognizer? = null
     private var held = false
     private var fails = 0
@@ -1284,7 +1301,8 @@ private val h = Handler(Looper.getMainLooper())
             again(1200L)
         }
     }
-private fun again(ms: Long) {
+
+    private fun again(ms: Long) {
         h.removeCallbacksAndMessages(null)
         h.postDelayed({ listen() }, ms)
     }
@@ -1354,7 +1372,8 @@ private fun again(ms: Long) {
             again(3000L)
         }
     }
-override fun onDestroy() {
+
+    override fun onDestroy() {
         inst = null
         h.removeCallbacksAndMessages(null)
         try {
@@ -1417,7 +1436,7 @@ object GameAgent {
                     Thread.sleep(1500)
                     continue
                 }
-seen = true
+                seen = true
                 off = 0
                 val b64 = a.shotBlocking()
                 if (b64.isEmpty()) {
@@ -1492,7 +1511,8 @@ seen = true
         }
         return steps
     }
-private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
+
+    private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
         try {
             val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":4000,"say":"Walking toward the red door"}.
 Actions: move (d is forward, back, left or right; ms from 1500 to 5000, prefer walks of about 4000 and only short ones near edges or obstacles), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
