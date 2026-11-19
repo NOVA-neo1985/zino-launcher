@@ -1487,7 +1487,7 @@ object GameAgent {
                 val d = r.optString("d", "forward")
                 val ux = if (d == "left") -1.0 else if (d == "right") 1.0 else 0.0
                 val uy = if (d == "back") 1.0 else if (d == "forward") -1.0 else 0.0
-                val ms = r.optLong("ms", 4000L).coerceIn(300L, 5000L)
+                val ms = r.optLong("ms", 4000L).coerceIn(2500L, 5000L)
                 steps.put(JSONObject().put("t", "hold").put("cx", sx).put("cy", sy)
                     .put("ux", ux).put("uy", uy).put("r", rr).put("ms", ms))
             }
@@ -1515,7 +1515,7 @@ object GameAgent {
     private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
         try {
             val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":4000,"say":"Walking toward the red door"}.
-Actions: move (d is forward, back, left or right; ms from 1500 to 5000, prefer walks of about 4000 and only short ones near edges or obstacles), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
+Actions: move (d is forward, back, left or right; ms from 2500 to 5000, prefer walks of about 4000), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
 Play like a curious, careful player working toward the goal. Keep your character safe and avoid falling off edges.
 NEVER tap or open the Roblox menu, chat, shop, store, avatar editor, settings, friends, login, or any purchase, Robux, premium or subscription screen. If you see any of those, or a loading or error screen, or anything confusing, reply with {"a":"stop","why":"..."}.
 Always include a short "say" field describing what you are doing."""
