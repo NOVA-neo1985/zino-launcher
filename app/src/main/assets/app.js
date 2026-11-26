@@ -142,3 +142,30 @@ $('#tp').onclick=testConn;
 $('#prov').onchange=provUI;
 $('#preset').onchange=()=>{const p=PRE[$('#preset').value];if(p&&p.u){$('#url2').value=p.u;$('#m2').value=p.m}};
 $('#cl').onclick=()=>$('#sh').classList.remove('on');
+function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
+function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
+function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
+function home(){const d=new Date(),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ $('#dt').textContent=dn[d.getDay()]+', '+mn[d.getMonth()]+' '+d.getDate();
+ const p=Math.round((d.getHours()*60+d.getMinutes())/14.4);$('#rp').textContent=p+'%';$('#rc').setAttribute('stroke-dasharray',p+' 100');
+ const ft=$('#ft');ft.textContent=ls.get('focus','Plan something great today');ft.onblur=()=>ls.set('focus',ft.textContent.trim().slice(0,80));ft.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ft.blur()}};
+ const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const end=new Date(mon);end.setDate(mon.getDate()+6);const w=$('#days');w.innerHTML='';
+ for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const c=document.createElement('div');c.className='day'+(x.toDateString()===d.toDateString()?' on':'');c.innerHTML='<small>'+'MTWTFSS'[i]+'</small><b>'+x.getDate()+'</b>';w.appendChild(c)}
+ $('#wr').textContent=mn[mon.getMonth()]+' '+mon.getDate()+'–'+(end.getMonth()!==mon.getMonth()?mn[end.getMonth()]+' ':'')+end.getDate()}
+$('#pill').onclick=()=>go('chat');$('#startchat').onclick=()=>go('chat');$('#bk').onclick=()=>AS?N.closeAssist():go('home');
+$('#vt').onclick=()=>{ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();if(N&&N.speak)say('Hi Prime, this is how I sound.')};
+$('#orb').onclick=()=>{if(N&&N.stopSpeak)N.stopSpeak()};
+$('#ob1').onclick=()=>{const x=N?N.startOverlay():'';$('#os').textContent=x==='perm'?'Turn on “Display over other apps” for ZINO, then come back and tap Turn on again.':x==='ok'?'Floating orb is on ✓':'Works in the installed app.'};
+$('#ob2').onclick=()=>{if(N)N.stopOverlay();$('#os').textContent='Floating orb is off.'};
+window.onListening=()=>{listening=true;document.body.classList.add('listen');$('#mic').classList.add('on');$('#in').placeholder='Listening…'};
+window.onPartial=t=>{$('#in').value=t};
+window.onHeard=t=>{listening=false;document.body.classList.remove('listen','wake');$('#mic').classList.remove('on');ui();if(t.trim())send(t)};
+window.onSttErr=c=>{listening=false;document.body.classList.remove('listen','wake');$('#mic').classList.remove('on');ui();const m={1:'Speech timed out.',2:'No internet for speech recognition.',3:'Audio problem.',4:'Speech service error.',5:'The speech service had a problem.',8:'The speech service is busy. Try again.',9:'Allow the microphone for ZINO in Android settings.',10:'Too many requests.',12:'Language not supported.',13:'Language unavailable.'};if(c!==6&&c!==7)add('e','Mic: '+(m[c]||'error '+c))};
+$('#mic').onclick=()=>{if(!N||!N.startListening){add('e','Speech input needs the newest app version.');return}if(listening){N.stopListening();return}const r=N.startListening();if(r==='perm')add('a','Allow the microphone, then tap 🎤 again.');else if(r==='none')add('e','This phone has no speech recognition service.')};
+$('#acc').onclick=()=>{if(N&&N.openAccessibility)N.openAccessibility();else $('#accs').textContent='Needs the newest app version.'};
+[ui,render,theme,applyLook,chips,home,applyVoice].forEach(f=>{try{f()}catch(e){window.zerr&&window.zerr(f.name+': '+e.message)}});
+setInterval(()=>document.body.classList.toggle('busy',busy),300);
+$('#eye').onclick=()=>{if(!N||!N.requestShot){add('e','Screen look needs the newest app version.');return}ls.set('shotq',$('#in').value.trim()||'What is on my screen? Help me with it.');N.requestShot()};
+if(AS){document.body.classList.add('assist');$('#bk').textContent='✕';go('chat');document.body.addEventListener('click',e=>{if(e.target===document.body)N.closeAssist()});if(/wake=1/.test(location.search)){document.body.classList.add('wake');setTimeout(()=>{if($('#in').blur)$('#in').blur();if(N&&N.startListening)N.startListening()},350)}if(/auto=1/.test(location.search)){pendImg=N.takeShot();pendTxt=N.takeShotText();if(pendImg)add('a','👁 I can see your screen. Ask me about it.')}
+if(/shot=1/.test(location.search)){const b=N.takeShot();if(b)send(ls.get('shotq','What is on my screen? Help me with it.'),b);else add('e','I could not capture the screen. Some games block screenshots.')}}
+window.ZINO_OK=1;
