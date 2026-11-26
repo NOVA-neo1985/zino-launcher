@@ -13,7 +13,7 @@ function sys(){if(mode==='c')return CODE_SYS;const n=contacts().map(c=>c[0]).joi
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function fmt(t){return esc(t).replace(/```[a-z]*\n?([\s\S]*?)```/g,(m,c)=>'<pre>'+c+'</pre>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
 function add(c,t,h){const d=document.createElement('div');d.className='m '+c;if(h)d.innerHTML=h;else d.textContent=t;$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
-function show(d,items){constw=document.createElement('div');w.className='acts';items.filter(Boolean).forEach(a=>{if(a.note){const p=document.createElement('div');p.textContent=a.note;d.appendChild(p)}else{const e=document.createElement('a');e.textContent=a.label;e.href=a.href;w.appendChild(e)}});if(w.children.length)d.appendChild(w)}
+function show(d,items){const w=document.createElement('div');w.className='acts';items.filter(Boolean).forEach(a=>{if(a.note){const p=document.createElement('div');p.textContent=a.note;d.appendChild(p)}else{const e=document.createElement('a');e.textContent=a.label;e.href=a.href;w.appendChild(e)}});if(w.children.length)d.appendChild(w)}
 function act(k,v){
  if(k==='game')return runGame(v);
  if(k==='remember'){addMem(v);return{note:'🧠 I’ll remember that.'}}
@@ -34,17 +34,16 @@ window.onFishErr=m=>add('e','Fish Audio: '+m);
 window.onAsk=(id,s)=>{const f=pend[id];delete pend[id];if(f)f(JSON.parse(s))};
 function send(text,img){
  text=text.trim();if(busy||!text)return;let scr='';if(!img&&pendImg&&mode==='z'&&!/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run|remember|forget)\b/i.test(text)){img=pendImg;scr=pendTxt;pendImg='';pendTxt=''}if(N&&N.stopSpeak)N.stopSpeak();$('#in').value='';add('u',img?'👁 '+text:text);
- const fw=!img&&mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:(stop (?:playing|free will|the game))|(?:free will|play (?:on your own|by yourself|alone|freely))\b[\s,:.-]*(.*))$/i);
+const fw=!img&&mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:(stop (?:playing|free will|the game))|(?:free will|play (?:on your own|by yourself|alone|freely))\b[\s,:.-]*(.*))$/i);
  if(fw){const t=fw[1]?stopFree():freeWill((fw[2]||'').trim());const d=add('a','');show(d,[t]);return}
  if(!img&&mode==='z'&&N&&/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:calibrate\b|move\b|walk\b|jump\b|(?:go|run)\s+(?:forwards?|ahead|backwards?|back|left|right)\b|turn\s+(?:left|right)\b)/i.test(text)){const bare=text.replace(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?/i,'');const t=/^calibrate\b/i.test(bare)?calib():runGame(bare);if(t){const d=add('a','');show(d,[t]);return}}
  const m=!img&&mode==='z'&&N&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(.+?)(?:\s+app)?(?:\s+please)?[.!?]*$/i);
  if(m&&m[1].split(/\s+/).length<=4){const d=add('a','');show(d,[act('open',m[1])]);return}
  const rm=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?remember (?:that )?(.{3,160})$/i);if(rm){addMem(rm[1]);add('a','🧠 Got it, I’ll remember that.');return}
  const fg=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?forget (?:that )?(.{3,160})$/i);if(fg){forgetMem(fg[1]);add('a','🧠 Done, forgotten.');return}
- const pv=img?
-(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;
- const useWeb=pv==='g'&&!img&&mode==='z'&&(web==='always'||(web==='auto'&&/\b(today|tonight|latest|news|current|currently|recent|price|weather|score|scores|who won|release|released|forecast|stock|trending|this week|202\d)\b/i.test(text)));const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
- hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>'+(useWeb?' Searching the web…':''));
+ const pv=img?(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;
+ const isGw=/ai-gateway\.vercel\.sh/.test(oaUrl);const wantWeb=!img&&mode==='z'&&(web==='always'||(web==='auto'&&WEBRE.test(text)));const useWeb=pv==='g'&&wantWeb;const useWebO=pv==='o'&&isGw&&wantWeb;const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
+ hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>'+(useWeb||useWebO?' Searching the web…':''));
  const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
  const cts=win.map(x=>({role:x.r==='u'?'user':'model',parts:[{text:x.t}]}));
  if(img){if(scr)cts[cts.length-1].parts[0].text+='\n\n(Visible text on screen: '+scr+')';cts[cts.length-1].parts.push({inline_data:{mime_type:'image/jpeg',data:img}})}
@@ -60,7 +59,7 @@ function send(text,img){
   w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
  const msgs=[{role:'system',content:sys()}].concat(win.map(x=>({role:x.r==='u'?'user':'assistant',content:x.t})));
  if(img){const l=msgs[msgs.length-1];l.content=[{type:'text',text:l.content+(scr?'\n\n(Visible text on screen: '+scr+')':'')},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+img}}]}
- const body2=JSON.stringify({model:img?'meta-llama/llama-4-scout-17b-16e-instruct':oaModel,messages:msgs});
+ const body2=JSON.stringify(Object.assign({model:img&&!isGw?'meta-llama/llama-4-scout-17b-16e-instruct':oaModel,messages:msgs},useWebO?{tools:[{type:'vercel:parallel_search',config:{mode:'fast'}}],tool_choice:'auto'}:{}));
  const fire=()=>{const id=String(Date.now())+'_'+tries+'_'+Math.floor(Math.random()*1e4);
   const slow=setTimeout(()=>{if(!done&&tries<3){tries++;if(BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is slow, trying a backup…';fire()}},18000);
   pend[id]=r=>{clearTimeout(slow);if(done)return;if([0,429,500,503,504].includes(r.code)&&tries<4){tries++;if(tries>=2&&BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is busy, trying again…';setTimeout(fire,1500*tries);return}done=true;clearTimeout(stop);handle(r)};
@@ -76,6 +75,7 @@ $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
 $('#nw').onclick=fresh;
 const PRE={groq:{u:'https://api.groq.com/openai/v1/chat/completions',m:'llama-3.3-70b-versatile'},or:{u:'https://openrouter.ai/api/v1/chat/completions',m:'openrouter/auto'},vg:{u:'https://ai-gateway.vercel.sh/v1/chat/completions',m:'google/gemini-3.5-flash-lite'},custom:{u:'',m:''}};
+const WEBRE=/\b(today|tonight|latest|news|current|currently|recent|recently|price|prices|weather|score|scores|who won|release|released|forecast|stock|stocks|trending|this week|this month|search|look up|lookup|google|find out|what happened|how much is|who is the|202\d)\b/i;
 function getMem(){try{const a=JSON.parse(ls.get('mem','[]'));return Array.isArray(a)?a.map(String):[]}catch(e){return[]}}
 function setMem(a){ls.set('mem',JSON.stringify(a.slice(-40)))}
 function addMem(f){f=String(f).trim().slice(0,160);if(!f)return;const a=getMem().filter(x=>x.toLowerCase()!==f.toLowerCase());a.push(f);setMem(a)}
@@ -87,7 +87,7 @@ function provUI(){const o=$('#prov').value==='o';$('#pg').style.display=o?'none'
 function openSet(){const s=(i,v)=>{$('#'+i).value=v};s('prov',prov);s('preset',preset);s('url2',oaUrl);s('m2',oaModel);s('model',model);s('bkm',ls.get('bk','gemini-2.5-flash-lite'));s('web',web);s('mem',getMem().join('\n'));s('mode',mode);s('ct',ls.get('ct',''));s('th',ls.get('theme','auto'));s('qaa',ls.get('qa','YouTube, Spotify, Chrome, Camera'));s('sp',ls.get('speak','1'));s('ve',ls.get('veng','p'));s('fid',ls.get('fid',''));s('fm',ls.get('fm','s2.1-pro'));s('vr',ls.get('vr','1'));s('vp',ls.get('vp','1'));s('auto',N&&N.getAuto&&N.getAuto()?'1':'0');s('sty',ls.get('sty','ocean'));s('oc',ls.get('oc',''));s('osz',ls.get('osz','56'));s('pers',ls.get('pers','friendly'));s('pc',ls.get('pc',''));s('wk',N&&N.wakeOn&&N.wakeOn()?'1':'0');s('gc',ls.get('gc','0'));s('gspd',ls.get('gspd','16'));s('gfw',ls.get('gfw','0'));s('gpk',ls.get('gpk','com.roblox.client'));s('gmin',ls.get('gmin','10'));s('gsx',ls.get('gsx','15'));s('gsy',ls.get('gsy','70'));s('gjx',ls.get('gjx','88'));s('gjy',ls.get('gjy','72'));s('gcs',ls.get('gcsens','15'));s('gci',ls.get('gci','0'));$('#wks').textContent=N&&N.wakeOn&&N.wakeOn()?'✓ Listening for Hey ZINO':'Off';$('#gcst').textContent='Calibration: '+(N&&N.calState?N.calState():'unknown')+(N&&N.agentOn&&N.agentOn()?' · ZINO is playing now':'');$('#accs').textContent=N&&N.accessOn&&N.accessOn()?'✓ Accessibility is on':'Accessibility is off. Tap the button, find ZINO, and turn it on.';$('#svmsg').textContent='';$('#ts').textContent='';keyState();provUI();$('#sh').classList.add('on')}
 function saveAll(){const msg=[];
  const k=$('#key').value.trim();if(k){if(N&&N.setKey){N.setKey(k);msg.push(N.hasKey()?'✓ Gemini key saved':'✗ Gemini key did not save')}else msg.push('✗ Update the app to save keys')}
- const k2=$('#key2').value.trim();if(k2){if(N&&N.setKeyFor){N.setKeyFor('oa',k2);msg.push(N.hasKeyFor('oa')?'✓ Key saved':'✗ Key did not save')}else msg.push('✗ Update the app to save keys')}
+const k2=$('#key2').value.trim();if(k2){if(N&&N.setKeyFor){N.setKeyFor('oa',k2);msg.push(N.hasKeyFor('oa')?'✓ Key saved':'✗ Key did not save')}else msg.push('✗ Update the app to save keys')}
  const fk=$('#fk').value.trim();if(fk&&N&&N.setKeyFor){N.setKeyFor('fish',fk);msg.push(N.hasKeyFor('fish')?'✓ Fish key saved':'✗ Fish key did not save')}
  prov=$('#prov').value;ls.set('prov',prov);preset=$('#preset').value;ls.set('preset',preset);
  oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
