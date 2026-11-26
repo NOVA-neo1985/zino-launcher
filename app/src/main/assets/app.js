@@ -13,7 +13,7 @@ function sys(){if(mode==='c')return CODE_SYS;const n=contacts().map(c=>c[0]).joi
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function fmt(t){return esc(t).replace(/```[a-z]*\n?([\s\S]*?)```/g,(m,c)=>'<pre>'+c+'</pre>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
 function add(c,t,h){const d=document.createElement('div');d.className='m '+c;if(h)d.innerHTML=h;else d.textContent=t;$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
-function show(d,items){const w=document.createElement('div');w.className='acts';items.filter(Boolean).forEach(a=>{if(a.note){const p=document.createElement('div');p.textContent=a.note;d.appendChild(p)}else{const e=document.createElement('a');e.textContent=a.label;e.href=a.href;w.appendChild(e)}});if(w.children.length)d.appendChild(w)}
+function show(d,items){constw=document.createElement('div');w.className='acts';items.filter(Boolean).forEach(a=>{if(a.note){const p=document.createElement('div');p.textContent=a.note;d.appendChild(p)}else{const e=document.createElement('a');e.textContent=a.label;e.href=a.href;w.appendChild(e)}});if(w.children.length)d.appendChild(w)}
 function act(k,v){
  if(k==='game')return runGame(v);
  if(k==='remember'){addMem(v);return{note:'🧠 I’ll remember that.'}}
@@ -41,7 +41,8 @@ function send(text,img){
  if(m&&m[1].split(/\s+/).length<=4){const d=add('a','');show(d,[act('open',m[1])]);return}
  const rm=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?remember (?:that )?(.{3,160})$/i);if(rm){addMem(rm[1]);add('a','🧠 Got it, I’ll remember that.');return}
  const fg=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?forget (?:that )?(.{3,160})$/i);if(fg){forgetMem(fg[1]);add('a','🧠 Done, forgotten.');return}
- const pv=img?(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;
+ const pv=img?
+(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;
  const useWeb=pv==='g'&&!img&&mode==='z'&&(web==='always'||(web==='auto'&&/\b(today|tonight|latest|news|current|currently|recent|price|weather|score|scores|who won|release|released|forecast|stock|trending|this week|202\d)\b/i.test(text)));const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
  hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>'+(useWeb?' Searching the web…':''));
  const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
@@ -74,7 +75,7 @@ function fresh(){hist=[];ls.set('hist','[]');render()}
 $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
 $('#nw').onclick=fresh;
-const PRE={groq:{u:'https://api.groq.com/openai/v1/chat/completions',m:'llama-3.3-70b-versatile'},or:{u:'https://openrouter.ai/api/v1/chat/completions',m:'openrouter/auto'},custom:{u:'',m:''}};
+const PRE={groq:{u:'https://api.groq.com/openai/v1/chat/completions',m:'llama-3.3-70b-versatile'},or:{u:'https://openrouter.ai/api/v1/chat/completions',m:'openrouter/auto'},vg:{u:'https://ai-gateway.vercel.sh/v1/chat/completions',m:'google/gemini-3.5-flash-lite'},custom:{u:'',m:''}};
 function getMem(){try{const a=JSON.parse(ls.get('mem','[]'));return Array.isArray(a)?a.map(String):[]}catch(e){return[]}}
 function setMem(a){ls.set('mem',JSON.stringify(a.slice(-40)))}
 function addMem(f){f=String(f).trim().slice(0,160);if(!f)return;const a=getMem().filter(x=>x.toLowerCase()!==f.toLowerCase());a.push(f);setMem(a)}
@@ -92,7 +93,7 @@ function saveAll(){const msg=[];
  oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
  model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');web=$('#web').value;ls.set('web',web);
  setMem($('#mem').value.split('\n').map(s=>s.trim().slice(0,160)).filter(Boolean));
-ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
+ ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
  if(N&&N.setAuto)N.setAuto($('#auto').value==='1');
  ls.set('sty',$('#sty').value);ls.set('oc',$('#oc').value);ls.set('osz',$('#osz').value);ls.set('pers',$('#pers').value);ls.set('pc',$('#pc').value.slice(0,300));applyLook();pushOrb();
  ls.set('gc',$('#gc').value);ls.set('gspd',String(Math.max(1,+$('#gspd').value||16)));
@@ -128,9 +129,12 @@ function freeWill(goal){
  const cal={sx:+ls.get('gsx','15')/100,sy:+ls.get('gsy','70')/100,jx:+ls.get('gjx','88')/100,jy:+ls.get('gjy','72')/100,r:0.12,cs:+ls.get('gcsens','15')/10000,inv:ls.get('gci','0')==='1'};
  try{Object.assign(cal,JSON.parse(N.calJson?N.calJson():'{}'))}catch(e){}
  const g=goal||'Explore the game, stay safe and have fun';
- const r=N.agentStart(g,Math.min(30,Math.max(1,+ls.get('gmin','10')||10)),ls.get('model','gemini-2.5-flash'),pk,JSON.stringify(cal));
+ const mins=Math.min(30,Math.max(1,+ls.get('gmin','10')||10));
+ let r;
+ if(prov==='o'){if(!N.agentStartCompat)return{note:'Free will with this provider needs the newest app version.'};r=N.agentStartCompat(g,mins,oaModel,pk,JSON.stringify(cal),oaUrl)}
+ else r=N.agentStart(g,mins,ls.get('model','gemini-2.5-flash'),pk,JSON.stringify(cal));
  if(r==='ok'){if(pk&&N.launchPkg)N.launchPkg(pk);if(AS)setTimeout(()=>N.closeAssist(),600);return{note:'🎮 Playing on my own. Tap the floating orb to stop me.'}}
- return{note:r==='noaccess'?'Turn ZINO on in Accessibility first.':r==='noorb'?'Turn on the floating orb first (Settings, Phone).':r==='nokey'?'Add your Gemini key in Settings first.':r==='busy'?'I am already playing. Say “stop playing” to stop me.':'Could not start free will.'}}
+ return{note:r==='noaccess'?'Turn ZINO on in Accessibility first.':r==='noorb'?'Turn on the floating orb first (Settings, Phone).':r==='nokey'?'Add your API key in Settings first.':r==='badurl'?'The service address must start with https://.':r==='busy'?'I am already playing. Say “stop playing” to stop me.':'Could not start free will.'}}
 function stopFree(){if(N&&N.agentStop)N.agentStop();return{note:'🎮 Stopped.'}}
 $('#st').onclick=openSet;
 $('#sv').onclick=()=>{const m=saveAll();$('#svmsg').textContent=m;if(!m.includes('✗'))setTimeout(()=>$('#sh').classList.remove('on'),900)};
@@ -138,31 +142,3 @@ $('#tp').onclick=testConn;
 $('#prov').onchange=provUI;
 $('#preset').onchange=()=>{const p=PRE[$('#preset').value];if(p&&p.u){$('#url2').value=p.u;$('#m2').value=p.m}};
 $('#cl').onclick=()=>$('#sh').classList.remove('on');
-
-function go(v){document.body.classList.toggle('chat',v==='chat');if(v==='chat'){$('#log').scrollTop=1e9;setTimeout(()=>$('#in').focus(),60)}}
-function theme(){const t=ls.get('theme','auto');document.body.classList.toggle('dark',t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
-function chips(){const b=$('#qa');b.innerHTML='';ls.get('qa','YouTube, Spotify, Chrome, Camera').split(',').map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(n=>{const e=document.createElement('button');e.className='chip';e.textContent=n;e.onclick=()=>{if(!N){$('#qn').textContent='Quick launch works in the installed app.';return}const r=JSON.parse(N.openApp(n));$('#qn').textContent=r.ok?'Opening '+r.label+'…':'Could not find '+n+'.'};b.appendChild(e)})}
-function home(){const d=new Date(),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
- $('#dt').textContent=dn[d.getDay()]+', '+mn[d.getMonth()]+' '+d.getDate();
- const p=Math.round((d.getHours()*60+d.getMinutes())/14.4);$('#rp').textContent=p+'%';$('#rc').setAttribute('stroke-dasharray',p+' 100');
- const ft=$('#ft');ft.textContent=ls.get('focus','Plan something great today');ft.onblur=()=>ls.set('focus',ft.textContent.trim().slice(0,80));ft.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ft.blur()}};
- const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const end=new Date(mon);end.setDate(mon.getDate()+6);const w=$('#days');w.innerHTML='';
- for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const c=document.createElement('div');c.className='day'+(x.toDateString()===d.toDateString()?' on':'');c.innerHTML='<small>'+'MTWTFSS'[i]+'</small><b>'+x.getDate()+'</b>';w.appendChild(c)}
- $('#wr').textContent=mn[mon.getMonth()]+' '+mon.getDate()+'–'+(end.getMonth()!==mon.getMonth()?mn[end.getMonth()]+' ':'')+end.getDate()}
-$('#pill').onclick=()=>go('chat');$('#startchat').onclick=()=>go('chat');$('#bk').onclick=()=>AS?N.closeAssist():go('home');
-$('#vt').onclick=()=>{ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();if(N&&N.speak)say('Hi Prime, this is how I sound.')};
-$('#orb').onclick=()=>{if(N&&N.stopSpeak)N.stopSpeak()};
-$('#ob1').onclick=()=>{const x=N?N.startOverlay():'';$('#os').textContent=x==='perm'?'Turn on “Display over other apps” for ZINO, then come back and tap Turn on again.':x==='ok'?'Floating orb is on ✓':'Works in the installed app.'};
-$('#ob2').onclick=()=>{if(N)N.stopOverlay();$('#os').textContent='Floating orb is off.'};
-window.onListening=()=>{listening=true;document.body.classList.add('listen');$('#mic').classList.add('on');$('#in').placeholder='Listening…'};
-window.onPartial=t=>{$('#in').value=t};
-window.onHeard=t=>{listening=false;document.body.classList.remove('listen','wake');$('#mic').classList.remove('on');ui();if(t.trim())send(t)};
-window.onSttErr=c=>{listening=false;document.body.classList.remove('listen','wake');$('#mic').classList.remove('on');ui();const m={1:'Speech timed out.',2:'No internet for speech recognition.',3:'Audio problem.',4:'Speech service error.',5:'The speech service had a problem.',8:'The speech service is busy. Try again.',9:'Allow the microphone for ZINO in Android settings.',10:'Too many requests.',12:'Language not supported.',13:'Language unavailable.'};if(c!==6&&c!==7)add('e','Mic: '+(m[c]||'error '+c))};
-$('#mic').onclick=()=>{if(!N||!N.startListening){add('e','Speech input needs the newest app version.');return}if(listening){N.stopListening();return}const r=N.startListening();if(r==='perm')add('a','Allow the microphone, then tap 🎤 again.');else if(r==='none')add('e','This phone has no speech recognition service.')};
-$('#acc').onclick=()=>{if(N&&N.openAccessibility)N.openAccessibility();else $('#accs').textContent='Needs the newest app version.'};
-[ui,render,theme,applyLook,chips,home,applyVoice].forEach(f=>{try{f()}catch(e){window.zerr&&window.zerr(f.name+': '+e.message)}});
-setInterval(()=>document.body.classList.toggle('busy',busy),300);
-$('#eye').onclick=()=>{if(!N||!N.requestShot){add('e','Screen look needs the newest app version.');return}ls.set('shotq',$('#in').value.trim()||'What is on my screen? Help me with it.');N.requestShot()};
-if(AS){document.body.classList.add('assist');$('#bk').textContent='✕';go('chat');document.body.addEventListener('click',e=>{if(e.target===document.body)N.closeAssist()});if(/wake=1/.test(location.search)){document.body.classList.add('wake');setTimeout(()=>{if($('#in').blur)$('#in').blur();if(N&&N.startListening)N.startListening()},350)}if(/auto=1/.test(location.search)){pendImg=N.takeShot();pendTxt=N.takeShotText();if(pendImg)add('a','👁 I can see your screen. Ask me about it.')}
-if(/shot=1/.test(location.search)){const b=N.takeShot();if(b)send(ls.get('shotq','What is on my screen? Help me with it.'),b);else add('e','I could not capture the screen. Some games block screenshots.')}}
-window.ZINO_OK=1;
