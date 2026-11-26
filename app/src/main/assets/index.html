@@ -6,8 +6,8 @@ window.addEventListener('load',function(){if(!window.ZINO_OK)window.zerr('app.js
 </script>
 
 <style>
-*{box-sizing:border-box}html,body{height:100%;margin:0}
 :root{--bg:linear-gradient(180deg,#87aac2 0%,#cfdbe8 45%,#eef0f6 100%);--tx:#142033;--sub:#42526a;--card:rgba(255,255,255,.62);--ctx:#101826;--chip:rgba(255,255,255,.55);--bubA:rgba(255,255,255,.7);--bubU:#1d2f48;--inp:rgba(255,255,255,.72);--sh:#f2f5fa;--oh:220}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
 body.dark{--bg:linear-gradient(180deg,#070b22 0%,#141a40 45%,#7d86b3 130%);--tx:#eef2ff;--sub:#aab4d8;--card:rgba(255,255,255,.9);--chip:rgba(255,255,255,.14);--bubA:rgba(255,255,255,.12);--bubU:#2a5cff;--inp:rgba(255,255,255,.12);--sh:#12172a}
 body{background:var(--bg) fixed;color:var(--tx);font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit}
@@ -89,19 +89,20 @@ body.assist.wake #chat{animation:rise .4s ease-out}
 <div id="chat"><header><button class="ib" id="bk">←</button><div id="orb"></div><h1 id="t">ZINO</h1><button class="ib" id="eye">👁</button><button class="ib" id="nw">New</button></header><div id="log"></div><div id="bar"><input id="in" autocomplete="off"><button id="mic">🎤</button><button id="go">Send</button></div></div>
 <div id="sh"><div id="card2"><b>Settings</b>
 <details open><summary>🧠 AI brain</summary>
-<label>Provider</label><select id="prov"><option value="g">Gemini</option><option value="o">Groq / OpenAI-style</option></select>
+<label>Provider</label><select id="prov"><option value="g">Gemini</option><option value="o">Groq / Vercel / OpenAI-style</option></select>
 <div id="pg">
 <label>Gemini API key</label><input id="key" type="password"><div class="st" id="ks"></div>
 <label>Gemini model</label><input id="model">
 <label>Backup model (when Gemini is busy)</label><input id="bkm">
-<label>Web search (Gemini)</label><select id="web"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select>
 </div>
 <div id="po">
-<label>Service</label><select id="preset"><option value="groq">Groq</option><option value="or">OpenRouter</option><option value="custom">Custom</option></select>
+<label>Service</label><select id="preset"><option value="groq">Groq</option><option value="or">OpenRouter</option><option value="vg">Vercel AI Gateway</option><option value="custom">Custom</option></select>
 <label>API key for this service</label><input id="key2" type="password"><div class="st" id="ks2"></div>
 <label>Address (https)</label><input id="url2">
 <label>Model</label><input id="m2">
 </div>
+<label>Web search (Gemini or Vercel AI Gateway)</label><select id="web"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select>
+<div class="st">With Vercel AI Gateway, search uses Parallel in fast mode, which Vercel lists as free through January 31, 2027 and then $5 per 1,000 searches.</div>
 <div class="row"><button id="tp" style="background:var(--chip)">Test connection</button></div><div class="st" id="ts"></div>
 </details>
 <details><summary>💾 Memory</summary>
