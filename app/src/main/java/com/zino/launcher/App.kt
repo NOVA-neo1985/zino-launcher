@@ -432,6 +432,38 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
     fun accessOn(): Boolean = ZinoAccess.inst != null
 
     @JavascriptInterface
+    fun fileOp(json: String): String = FileOps.run(ctx, json)
+
+    @JavascriptInterface
+    fun filesAllowed(): Boolean = FileOps.allowed(ctx)
+
+    @JavascriptInterface
+    fun filesAsk(): String = FileOps.ask(ctx)
+
+    @JavascriptInterface
+    fun openAssistantSettings() {
+        ctx.runOnUiThread {
+            try {
+                ctx.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                try {
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e2: Exception) {
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun isAssistant(): Boolean {
+        return try {
+            (Settings.Secure.getString(ctx.contentResolver, "assistant") ?: "").contains(ctx.packageName)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    @JavascriptInterface
     fun launchPkg(pkg: String): Boolean {
         val li = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -563,7 +595,7 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         ctx.runOnUiThread {
             try {
                 ctx.startActivity(i)
-      } catch (e: Exception) {
+            } catch (e: Exception) {
             }
         }
         return true
@@ -621,7 +653,15 @@ class AssistActivity : Activity() {
         }
         setContentView(web)
         val q = if (intent.getBooleanExtra("shot", false)) "?assist=1&shot=1" else if (intent.getBooleanExtra("auto", false)) "?assist=1&auto=1" else if (intent.getBooleanExtra("wake", false)) "?assist=1&wake=1" else "?assist=1"
-        web.loadUrl("file:///android_asset/index.html" + q)
+        val sel = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()?.take(3000) ?: ""
+        val full = if (sel.isNotEmpty()) "?assist=1&ask=" + Uri.encode(sel) else q
+        web.loadUrl("file:///android_asset/index.html" + full)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) setIntent(intent)
+        recreate()
     }
 
     override fun onResume() {
@@ -1132,7 +1172,6 @@ class ZinoAccess : AccessibilityService() {
         }
         h.postDelayed({ next(0) }, delayMs)
     }
-
     fun runPlanBlocking(steps: JSONArray, timeoutMs: Long) {
         val l = CountDownLatch(1)
         runPlan(steps, 0) { l.countDown() }
@@ -1396,6 +1435,7 @@ class WakeService : Service() {
     }
 }
 
+
 object GameAgent {
     @Volatile
     var running = false
@@ -1603,4 +1643,3 @@ Always include a short "say" field describing what you are doing."""
         return JSONObject(content.substring(s, e + 1))
     }
 }
-
