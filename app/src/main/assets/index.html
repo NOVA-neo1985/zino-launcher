@@ -6,8 +6,8 @@ window.addEventListener('load',function(){if(!window.ZINO_OK)window.zerr('app.js
 </script>
 
 <style>
-:root{--bg:linear-gradient(180deg,#87aac2 0%,#cfdbe8 45%,#eef0f6 100%);--tx:#142033;--sub:#42526a;--card:rgba(255,255,255,.62);--ctx:#101826;--chip:rgba(255,255,255,.55);--bubA:rgba(255,255,255,.7);--bubU:#1d2f48;--inp:rgba(255,255,255,.72);--sh:#f2f5fa;--oh:220}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
+:root{--bg:linear-gradient(180deg,#87aac2 0%,#cfdbe8 45%,#eef0f6 100%);--tx:#142033;--sub:#42526a;--card:rgba(255,255,255,.62);--ctx:#101826;--chip:rgba(255,255,255,.55);--bubA:rgba(255,255,255,.7);--bubU:#1d2f48;--inp:rgba(255,255,255,.72);--sh:#f2f5fa;--oh:220}
 body.dark{--bg:linear-gradient(180deg,#070b22 0%,#141a40 45%,#7d86b3 130%);--tx:#eef2ff;--sub:#aab4d8;--card:rgba(255,255,255,.9);--chip:rgba(255,255,255,.14);--bubA:rgba(255,255,255,.12);--bubU:#2a5cff;--inp:rgba(255,255,255,.12);--sh:#12172a}
 body{background:var(--bg) fixed;color:var(--tx);font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit}
@@ -143,6 +143,17 @@ body.assist.wake #chat{animation:rise .4s ease-out}
 <label>Camera turn sensitivity</label><input id="gcs" type="number">
 <label>Invert camera turn</label><select id="gci"><option value="0">No</option><option value="1">Yes</option></select>
 <div class="st">Start with "free will" or "play on your own" (you can add a goal, like "free will: collect coins"). Stop with "stop playing". Free will only runs inside the game app, stops when you leave it, when time is up, or the moment you tap the floating orb (it turns red while ZINO is playing). It never opens menus, chat or shops. Stick and jump positions come from your calibration automatically.</div>
+</details>
+<details><summary>📁 Files</summary>
+<label>Let ZINO create, move and open files and folders</label><select id="fc"><option value="0">Off</option><option value="1">On</option></select>
+<div class="st" id="fcst"></div>
+<div class="row"><button id="fcb">Allow file access</button></div>
+<div class="st">Try: “make a folder called School in Documents”, “create a note file”, “move that PDF from Downloads into School”, “open my Downloads folder”. ZINO never deletes or overwrites files, and it stays out of other apps’ private data.</div>
+</details>
+<details><summary>🎙 Digital assistant</summary>
+<div class="st" id="asst"></div>
+<div class="row"><button id="asb">Set ZINO as digital assistant</button></div>
+<div class="st">Choose ZINO under “Digital assistant app”. After that, your assistant gesture (home button or power button hold) opens ZINO.</div>
 </details>
 <details><summary>📱 Phone</summary>
 <label>Floating ZINO orb (shows over other apps)</label><div class="row"><button id="ob1" style="background:var(--bubU);color:#fff">Turn on</button><button id="ob2" style="background:var(--chip)">Turn off</button></div><div class="st" id="os"></div>
