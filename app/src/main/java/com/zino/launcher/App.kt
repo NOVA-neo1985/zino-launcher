@@ -409,6 +409,18 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
     }
 
     @JavascriptInterface
+    fun agentStartCompat(goal: String, minutes: Int, model: String, pkg: String, calJson: String, url: String): String {
+        if (!url.startsWith("https://")) return "badurl"
+        val key = sp.getString("key_oa", "") ?: ""
+        val cal = try {
+            JSONObject(calJson)
+        } catch (e: Exception) {
+            JSONObject()
+        }
+        return GameAgent.start(goal, minutes.coerceIn(1, 30), model, pkg, cal, key, url)
+    }
+
+    @JavascriptInterface
     fun agentStop() {
         GameAgent.stop("stopped from ZINO")
     }
@@ -551,7 +563,572 @@ class Bridge(private val ctx: Activity, private val web: WebView) {
         ctx.runOnUiThread {
             try {
                 ctx.startActivity(i)
+      package com.zino.launcher
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.Manifest
+import android.accessibilityservice.AccessibilityService
+import android.content.pm.PackageManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.view.Display
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.animation.ValueAnimator
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
+import kotlin.math.PI
+import kotlin.math.sin
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import android.widget.TextView
+import android.widget.Toast
+import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.media.ImageReader
+import android.media.MediaPlayer
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.util.DisplayMetrics
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import kotlin.math.abs
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.AlarmClock
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.addJavascriptInterface(Bridge(this, web), "ZinoNative")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.scheme == "file") return false
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, r.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                }
+                return true
+            }
+        }
+        setContentView(web)
+        web.loadUrl("file:///android_asset/index.html")
+    }
+}
+
+class Bridge(private val ctx: Activity, private val web: WebView) {
+    private val sp = ctx.getSharedPreferences("zino", Context.MODE_PRIVATE)
+    private val alias = mapOf("yt" to "youtube", "insta" to "instagram", "ig" to "instagram",
+        "fb" to "facebook", "wa" to "whatsapp", "gmaps" to "maps", "tt" to "tiktok")
+
+    private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var p = d[0]
+            d[0] = i
+            for (j in 1..b.length) {
+                val t = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, p + if (a[i - 1] == b[j - 1]) 0 else 1)
+                p = t
+            }
+        }
+        return d[b.length]
+    }
+
+    private fun score(n: String, w: String): Int {
+        if (n == w) return 100
+        if (n.startsWith(w)) return 80
+        if (n.contains(w)) return 60
+        if (n.length >= 3 && w.contains(n)) return 40
+        val m = maxOf(n.length, w.length)
+        return if (m >= 4 && lev(n, w) * 100 / m <= 30) 30 else 0
+    }
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var queued: String? = null
+
+    @JavascriptInterface
+    fun speak(text: String) {
+        ctx.runOnUiThread {
+            val t = tts
+            if (t == null) {
+                queued = text
+                tts = TextToSpeech(ctx.applicationContext) { st ->
+                    if (st == TextToSpeech.SUCCESS) {
+                        ttsReady = true
+                        tts?.setLanguage(Locale.getDefault())
+                        queued?.let { q -> tts?.let { t2 -> say(t2, q) } }
+                        queued = null
+                    }
+                }
+            } else if (ttsReady) {
+                say(t, text)
+            }
+        }
+    }
+
+    private fun say(t: TextToSpeech, text: String) {
+        t.setSpeechRate(sp.getFloat("rate", 1.0f))
+        t.setPitch(sp.getFloat("pitch", 1.0f))
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "zino")
+    }
+
+    @JavascriptInterface
+    fun setVoiceTune(rate: Double, pitch: Double) {
+        sp.edit().putFloat("rate", rate.toFloat()).putFloat("pitch", pitch.toFloat()).apply()
+    }
+
+    @JavascriptInterface
+    fun stopSpeak() {
+        ctx.runOnUiThread {
+            tts?.stop()
+            try {
+                player?.stop()
             } catch (e: Exception) {
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun closeAssist() {
+        if (ctx is AssistActivity) ctx.runOnUiThread { ctx.finish() }
+    }
+
+    @JavascriptInterface
+    fun startOverlay(): String {
+        if (!Settings.canDrawOverlays(ctx)) {
+            ctx.runOnUiThread {
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + ctx.packageName)))
+            }
+            return "perm"
+        }
+        ctx.startForegroundService(Intent(ctx, OverlayService::class.java))
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun stopOverlay() {
+        ctx.stopService(Intent(ctx, OverlayService::class.java))
+    }
+
+    private var player: MediaPlayer? = null
+
+    private fun play(path: String) {
+        try {
+            player?.release()
+            val mp = MediaPlayer()
+            mp.setDataSource(path)
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnCompletionListener { it.release() }
+            mp.prepareAsync()
+            player = mp
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun fishErr(msg: String) {
+        ctx.runOnUiThread {
+            web.evaluateJavascript("window.onFishErr&&window.onFishErr(" + JSONObject.quote(msg) + ")", null)
+        }
+    }
+
+    @JavascriptInterface
+    fun speakFish(text: String, voiceId: String, model: String) {
+        val key = sp.getString("key_fish", "") ?: ""
+        Thread {
+            try {
+                val body = JSONObject().put("text", text).put("format", "mp3")
+                if (voiceId.isNotEmpty()) body.put("reference_id", voiceId)
+                val c = URL("https://api.fish.audio/v1/tts").openConnection() as HttpURLConnection
+                c.requestMethod = "POST"
+                c.connectTimeout = 20000
+                c.readTimeout = 60000
+                c.doOutput = true
+                c.setRequestProperty("Authorization", "Bearer " + key)
+                c.setRequestProperty("Content-Type", "application/json")
+                c.setRequestProperty("model", model)
+                c.outputStream.use { it.write(body.toString().toByteArray()) }
+                val code = c.responseCode
+                if (code !in 200..299) {
+                    val err = c.errorStream?.bufferedReader()?.readText() ?: ""
+                    fishErr("error " + code + " " + err.take(120))
+                } else {
+                    val f = File(ctx.cacheDir, "zino_voice.mp3")
+                    c.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    ctx.runOnUiThread { play(f.absolutePath) }
+                }
+            } catch (e: Exception) {
+                fishErr(e.message ?: "network error")
+            }
+        }.start()
+    }
+
+    @JavascriptInterface
+    fun takeShot(): String {
+        val s = ShotStore.b64 ?: ""
+        ShotStore.b64 = null
+        return s
+    }
+
+    @JavascriptInterface
+    fun requestShot(): Boolean {
+        if (ctx is AssistActivity) {
+            ctx.runOnUiThread { ctx.askCapture() }
+            return true
+        }
+        return false
+    }
+
+    private var rec: SpeechRecognizer? = null
+
+    private fun js(code: String) {
+        ctx.runOnUiThread { web.evaluateJavascript(code, null) }
+    }
+
+    @JavascriptInterface
+    fun startListening(): String {
+        if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ctx.runOnUiThread { ctx.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 55) }
+            return "perm"
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(ctx)) return "none"
+        ctx.runOnUiThread {
+            try {
+                tts?.stop()
+                player?.stop()
+            } catch (e: Exception) {
+            }
+            rec?.destroy()
+            val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+            r.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(p: Bundle?) {
+                    js("window.onListening&&window.onListening()")
+                }
+
+                override fun onBeginningOfSpeech() {}
+
+                override fun onRmsChanged(v: Float) {}
+
+                override fun onBufferReceived(b: ByteArray?) {}
+
+                override fun onEndOfSpeech() {}
+
+                override fun onError(e: Int) {
+                    js("window.onSttErr&&window.onSttErr(" + e + ")")
+                }
+
+                override fun onResults(b: Bundle?) {
+                    val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                    js("window.onHeard&&window.onHeard(" + JSONObject.quote(t) + ")")
+                }
+
+                override fun onPartialResults(b: Bundle?) {
+                    val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                    js("window.onPartial&&window.onPartial(" + JSONObject.quote(t) + ")")
+                }
+
+                override fun onEvent(t: Int, p: Bundle?) {}
+            })
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            r.startListening(i)
+            rec = r
+        }
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun stopListening() {
+        ctx.runOnUiThread {
+            try {
+                rec?.stopListening()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun startWake(): String {
+        if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ctx.runOnUiThread { ctx.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 56) }
+            return "perm"
+        }
+        if (!Settings.canDrawOverlays(ctx)) return "overlay"
+        ctx.startForegroundService(Intent(ctx, WakeService::class.java))
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun stopWake() {
+        ctx.stopService(Intent(ctx, WakeService::class.java))
+    }
+
+    @JavascriptInterface
+    fun wakeOn(): Boolean = WakeService.inst != null
+
+    @JavascriptInterface
+    fun calibrate(): String {
+        val o = OverlayService.inst ?: return "needorb"
+        ctx.runOnUiThread { o.calibrate() }
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun calState(): String {
+        val l = sp.contains("g_land_stick_x") && sp.contains("g_land_jump_x")
+        val p = sp.contains("g_port_stick_x") && sp.contains("g_port_jump_x")
+        return if (l && p) "both" else if (l) "landscape" else if (p) "portrait" else "none"
+    }
+
+    @JavascriptInterface
+    fun game(json: String): String {
+        val z = ZinoAccess.inst ?: return "noaccess"
+        return try {
+            z.runGame(json)
+        } catch (e: Exception) {
+            "bad"
+        }
+    }
+
+    @JavascriptInterface
+    fun stopGame() {
+        ZinoAccess.inst?.stopGame()
+    }
+
+    @JavascriptInterface
+    fun setOrb(hue: Double, gray: Boolean, size: Int) {
+        sp.edit().putFloat("orb_hue", hue.toFloat()).putBoolean("orb_gray", gray).putInt("orb_size", size).apply()
+        ctx.runOnUiThread { OverlayService.inst?.rebuild() }
+    }
+
+    @JavascriptInterface
+    fun gameDo(planJson: String): String {
+        val a = ZinoAccess.inst ?: return "noaccess"
+        try {
+            val steps = JSONArray(planJson)
+            ctx.runOnUiThread { a.runPlan(steps, 800) { } }
+        } catch (e: Exception) {
+            return "bad"
+        }
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun agentStart(goal: String, minutes: Int, model: String, pkg: String, calJson: String): String {
+        val key = sp.getString("key", "") ?: ""
+        val cal = try {
+            JSONObject(calJson)
+        } catch (e: Exception) {
+            JSONObject()
+        }
+        return GameAgent.start(goal, minutes.coerceIn(1, 30), model, pkg, cal, key)
+    }
+
+    @JavascriptInterface
+    fun agentStartCompat(goal: String, minutes: Int, model: String, pkg: String, calJson: String, url: String): String {
+        if (!url.startsWith("https://")) return "badurl"
+        val key = sp.getString("key_oa", "") ?: ""
+        val cal = try {
+            JSONObject(calJson)
+        } catch (e: Exception) {
+            JSONObject()
+        }
+        return GameAgent.start(goal, minutes.coerceIn(1, 30), model, pkg, cal, key, url)
+    }
+
+    @JavascriptInterface
+    fun agentStop() {
+        GameAgent.stop("stopped from ZINO")
+    }
+
+    @JavascriptInterface
+    fun agentOn(): Boolean = GameAgent.running
+
+    @JavascriptInterface
+    fun accessOn(): Boolean = ZinoAccess.inst != null
+
+    @JavascriptInterface
+    fun launchPkg(pkg: String): Boolean {
+        val li = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.runOnUiThread {
+            try {
+                ctx.startActivity(li)
+            } catch (e: Exception) {
+            }
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun calJson(): String {
+        val key = if (sp.contains("g_land_stick_x") && sp.contains("g_land_jump_x")) "land"
+        else if (sp.contains("g_port_stick_x") && sp.contains("g_port_jump_x")) "port"
+        else return "{}"
+        return JSONObject()
+            .put("sx", sp.getFloat("g_" + key + "_stick_x", 0.15f).toDouble())
+            .put("sy", sp.getFloat("g_" + key + "_stick_y", 0.7f).toDouble())
+            .put("jx", sp.getFloat("g_" + key + "_jump_x", 0.88f).toDouble())
+            .put("jy", sp.getFloat("g_" + key + "_jump_y", 0.72f).toDouble())
+            .toString()
+    }
+
+    @JavascriptInterface
+    fun openAccessibility() {
+        ctx.runOnUiThread {
+            ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    @JavascriptInterface
+    fun setAuto(on: Boolean) {
+        sp.edit().putBoolean("auto_screen", on).apply()
+    }
+
+    @JavascriptInterface
+    fun getAuto(): Boolean = sp.getBoolean("auto_screen", false)
+
+    @JavascriptInterface
+    fun takeShotText(): String {
+        val s = ShotStore.text ?: ""
+        ShotStore.text = null
+        return s
+    }
+
+    @JavascriptInterface
+    fun hasKeyFor(w: String): Boolean = (sp.getString("key_" + w, "") ?: "").isNotEmpty()
+
+    @JavascriptInterface
+    fun setKeyFor(w: String, k: String) {
+        sp.edit().putString("key_" + w, k.trim()).apply()
+    }
+
+    @JavascriptInterface
+    fun askCompat(id: String, url: String, body: String) {
+        val key = sp.getString("key_oa", "") ?: ""
+        Thread {
+            val out = try {
+                if (!url.startsWith("https://")) throw Exception("The address must start with https://")
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.requestMethod = "POST"
+                c.connectTimeout = 20000
+                c.readTimeout = 60000
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.setRequestProperty("Authorization", "Bearer " + key)
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; ZINO)")
+                c.outputStream.use { it.write(body.toByteArray()) }
+                val code = c.responseCode
+                val s = if (code in 200..299) c.inputStream else c.errorStream
+                JSONObject().put("code", code).put("body", s?.bufferedReader()?.readText() ?: "").toString()
+            } catch (e: Exception) {
+                JSONObject().put("code", 0).put("body", e.message ?: "network error").toString()
+            }
+            ctx.runOnUiThread {
+                web.evaluateJavascript("window.onAsk(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")", null)
+            }
+        }.start()
+    }
+
+    @JavascriptInterface
+    fun hasKey(): Boolean = (sp.getString("key", "") ?: "").isNotEmpty()
+
+    @JavascriptInterface
+    fun setKey(k: String) {
+        sp.edit().putString("key", k.trim()).apply()
+    }
+
+    @JavascriptInterface
+    fun openApp(name: String): String {
+        var want = norm(name)
+        alias[want]?.let { want = it }
+        if (want.isEmpty()) return JSONObject().put("ok", false).put("suggest", JSONArray()).toString()
+        val pm = ctx.packageManager
+        val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val scored = pm.queryIntentActivities(q, 0)
+            .map { Triple(it.loadLabel(pm).toString(), it.activityInfo.packageName, 0) }
+            .map { Triple(it.first, it.second, score(norm(it.first), want)) }
+            .filter { it.third > 0 }
+            .sortedWith(compareByDescending<Triple<String, String, Int>> { it.third }.thenBy { it.first.length })
+        val best = scored.firstOrNull()
+        if (best != null && best.third >= 30) {
+            val li = pm.getLaunchIntentForPackage(best.second)
+            if (li != null) {
+                li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.runOnUiThread {
+                    try {
+                        ctx.startActivity(li)
+                    } catch (e: Exception) {
+                    }
+                }
+                return JSONObject().put("ok", true).put("label", best.first).toString()
+            }
+        }
+        return JSONObject().put("ok", false)
+            .put("suggest", JSONArray(scored.take(3).map { it.first })).toString()
+    }
+
+    @JavascriptInterface
+    fun setAlarm(h: Int, m: Int, msg: String): Boolean {
+        val i = Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, h)
+            .putExtra(AlarmClock.EXTRA_MINUTES, m)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, msg)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.runOnUiThread {
+            try {
+                ctx.startActivity(i)
+      } catch (e: Exception) {
             }
         }
         return true
@@ -755,8 +1332,7 @@ class OverlayService : Service() {
         }
         wm?.addView(tv, lp)
     }
-
-    private var lastX = 0
+private var lastX = 0
     private var lastY = -1
 
     private fun addOrb() {
@@ -927,7 +1503,7 @@ class CaptureService : Service() {
 }
 
 class ZinoAccess : AccessibilityService() {
-    companion object {
+companion object {
         @Volatile
         var inst: ZinoAccess? = null
     }
@@ -1084,7 +1660,7 @@ class ZinoAccess : AccessibilityService() {
         val p = Path()
         p.moveTo(x1, y1)
         p.lineTo(x2, y2)
-        send(GestureDescription.Builder().addStroke(stroke(p, ms, false)).build(), done)
+send(GestureDescription.Builder().addStroke(stroke(p, ms, false)).build(), done)
     }
 
     fun holdAt(cx: Float, cy: Float, tx: Float, ty: Float, holdMs: Long, done: () -> Unit) {
@@ -1311,8 +1887,7 @@ class WakeService : Service() {
         val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.joinToString(" ")?.lowercase() ?: return
         if (wake.containsMatchIn(t)) trigger()
     }
-
-    private fun trigger() {
+private fun trigger() {
         if (held) return
         held = true
         h.removeCallbacksAndMessages(null)
@@ -1398,7 +1973,7 @@ object GameAgent {
         OverlayService.note("ZINO stopped: " + why)
     }
 
-    fun start(goal: String, minutes: Int, model: String, pkg: String, cal: JSONObject, key: String): String {
+    fun start(goal: String, minutes: Int, model: String, pkg: String, cal: JSONObject, key: String, apiUrl: String = ""): String {
         if (running) return "busy"
         if (ZinoAccess.inst == null) return "noaccess"
         if (OverlayService.inst == null) return "noorb"
@@ -1449,7 +2024,7 @@ object GameAgent {
                     continue
                 }
                 fails = 0
-                val reply = ask(key, model, goal, b64, recent)
+                val reply = ask(key, model, goal, b64, recent, apiUrl)
                 if (reply == null) {
                     OverlayService.note("ZINO could not get a move (" + lastErr + "). Retrying...")
                     Thread.sleep(6000)
@@ -1473,7 +2048,7 @@ object GameAgent {
         return "ok"
     }
 
-    private fun planFor(r: JSONObject, cal: JSONObject): JSONArray? {
+private fun planFor(r: JSONObject, cal: JSONObject): JSONArray? {
         val sx = cal.optDouble("sx", 0.15)
         val sy = cal.optDouble("sy", 0.70)
         val rr = cal.optDouble("r", 0.12)
@@ -1512,7 +2087,7 @@ object GameAgent {
         return steps
     }
 
-    private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>): JSONObject? {
+    private fun ask(key: String, model: String, goal: String, b64: String, recent: List<String>, apiUrl: String): JSONObject? {
         try {
             val sysText = """You are ZINO, an AI playing a Roblox game on a phone held sideways. Each turn you get one screenshot and must choose ONE next action as JSON, for example {"a":"move","d":"forward","ms":4000,"say":"Walking toward the red door"}.
 Actions: move (d is forward, back, left or right; ms from 2500 to 5000, prefer walks of about 4000), jump, turn (dir is left or right; deg from 15 to 180), tap (x and y from 0 to 1000, only on in-game objects or buttons needed to play), wait (ms), stop (why).
@@ -1520,6 +2095,7 @@ Play like a curious, careful player working toward the goal. Keep your character
 NEVER tap or open the Roblox menu, chat, shop, store, avatar editor, settings, friends, login, or any purchase, Robux, premium or subscription screen. If you see any of those, or a loading or error screen, or anything confusing, reply with {"a":"stop","why":"..."}.
 Always include a short "say" field describing what you are doing."""
             val userText = "Goal: " + goal + ". Recent actions: " + recent.takeLast(5).joinToString("; ") + ". Choose the next action."
+            if (apiUrl.isNotEmpty()) return askCompat(apiUrl, key, model, sysText, userText, b64)
             val body = JSONObject()
                 .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysText))))
                 .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray()
@@ -1547,5 +2123,45 @@ Always include a short "say" field describing what you are doing."""
             lastErr = e.javaClass.simpleName
             return null
         }
+    }
+// OpenAI-style chat completions with an image (Vercel AI Gateway, OpenRouter, etc.)
+    private fun askCompat(url: String, key: String, model: String, sysText: String, userText: String, b64: String): JSONObject? {
+        if (!url.startsWith("https://")) {
+            lastErr = "address must start with https://"
+            return null
+        }
+        val body = JSONObject()
+            .put("model", model)
+            .put("messages", JSONArray()
+                .put(JSONObject().put("role", "system").put("content", sysText))
+                .put(JSONObject().put("role", "user").put("content", JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", userText))
+                    .put(JSONObject().put("type", "image_url").put("image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64," + b64))))))
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 15000
+        c.readTimeout = 45000
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("Authorization", "Bearer " + key)
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; ZINO)")
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = c.responseCode
+        if (code !in 200..299) {
+            val eb = c.errorStream?.bufferedReader()?.readText() ?: ""
+            lastErr = "HTTP " + code + " " + eb.take(80)
+            return null
+        }
+        val txt = c.inputStream.bufferedReader().readText()
+        val content = JSONObject(txt).getJSONArray("choices").getJSONObject(0)
+            .getJSONObject("message").getString("content")
+        val s = content.indexOf('{')
+        val e = content.lastIndexOf('}')
+        if (s < 0 || e <= s) {
+            lastErr = "reply was not JSON"
+            return null
+        }
+        return JSONObject(content.substring(s, e + 1))
     }
 }
