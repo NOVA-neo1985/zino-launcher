@@ -1257,6 +1257,8 @@ class OrbView(ctx: Context, private val hue: Float, private val gray: Boolean) :
         p.color = col(hue + 40f, 0.35f, 1f, 150)
         canvas.drawArc(cx - r, cy - r, cx + r, cy + r, phase * 360f, 70f, false, p)
     }
+}
+
 class WakeService : Service() {
     companion object {
         @Volatile
