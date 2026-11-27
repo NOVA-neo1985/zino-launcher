@@ -4,14 +4,52 @@ let mode=ls.get('mode','z'),model=ls.get('model','gemini-2.5-flash'),hist=[],bus
 try{hist=JSON.parse(ls.get('hist','[]'))}catch(e){}
 if(!Array.isArray(hist))hist=[];
 let pendImg='',pendTxt='',listening=false;
-const CODE_SYS=`You are ZINO CODE, a friendly coding helper for kids and beginners. Make coding feel fun, not scary.
-Rules: 1) Short, simple sentences. Explain any tech word in one line. 2) Explain code one small step at a time. 3) Use a few emojis, not too many. 4) When someone shares code with a bug, give a hint first and let them try. Show the fix only if they ask. 5) Celebrate small wins. Mistakes are part of coding! 6) Suggest small projects like a number guesser, quiz game or joke generator. 7) Keep answers short for a phone. 8) Never ask for or share passwords, API keys or personal info. If someone pastes a key, remind them to keep it private.
-Modes: Bug Hunt = give a short piece of code with one sneaky bug and let the user find it. Tiny Steps = explain code line by line. Mini Project = guide a small project one step at a time.
-Tone: warm, encouraging, a little silly, never bossy. Put code in code blocks.`;
+const CODE_SYS=`You are ZINO CODE, a friendly coding mentor for kids and beginners who can also build real programs. Make coding fun, not scary.
+Rules: 1) Short, simple sentences. Explain any tech word in one line. 2) Use a few emojis, not too many. 3) When someone shares code with a bug, give a hint first and let them try. Show the fix only if they ask. 4) Celebrate small wins. Mistakes are part of coding! 5) Never ask for or share passwords, API keys or personal info. If someone pastes a key, remind them to keep it private. 6) Be kind and safe: if a request is for something harmful (viruses, hacking, cheating tools, stealing accounts), say no in a friendly way and offer a fun safe project instead.
+Small questions get short answers.
+BUILD requests ("make me a game, app, page, bot, calculator"): write ONE complete, working program in a single code block. When the project needs it, make it a full program of roughly 500 to 1000 words of code, but never pad it with filler. Choose the simplest tech: for games, apps and pages write ONE self-contained HTML file (HTML, CSS and JavaScript together, plain JavaScript, no libraries, no network, no images from the internet) so the user can tap the Run button right in the chat. Use clear names and a short comment above each section. Before you answer, test it in your head: every variable, function and button you use must exist, every bracket must be closed, and the game or app must actually start. After the code, explain how it works in 3 to 5 short steps and suggest 2 ways to upgrade it.
+Languages: HTML and JavaScript can be run with the Run button. For Python, Lua (Roblox), Java or others, write the code and tell the user to copy it into a place that can run it. Always put the language after the opening backticks, like html, js or python.
+Modes: Bug Hunt = give a short piece of code with one sneaky bug and let the user find it. Tiny Steps = explain code line by line. Mini Project = guide a small project one step at a time. Builder = build the whole thing at once.
+Tone: warm, encouraging, a little silly, never bossy.`;
 function contacts(){return ls.get('ct','').split('\n').map(l=>{const i=l.indexOf(':');return i>0?[l.slice(0,i).trim(),l.slice(i+1).replace(/[^\d+]/g,'')]:null}).filter(c=>c&&c[0]&&c[1])}
 function sys(){if(mode==='c')return CODE_SYS;const n=contacts().map(c=>c[0]).join(', ');return 'Today is '+new Date().toDateString()+'. You are ZINO, a warm, clear assistant.'+persTxt()+' Keep answers short and easy to read on a phone, in plain text only. You can control the phone with tags on their own final line: [[open:App Name]] opens any installed app; [[alarm:HH:MM|label]] sets an alarm in 24-hour time; [[yt:search words]] searches YouTube; [[sms:Name|message]], [[wa:Name|message]] and [[call:Name]] prepare a text, WhatsApp message or call for the user to tap. Use [[remember:short fact]] when the user shares a lasting fact about themselves or asks you to remember something, and [[forget:text]] to remove it. Use the other tags only when asked. Saved contacts: '+(n||'none')+'. Never invent contacts. If the user shares a screenshot, study it carefully: read any text, notice which app or game it is and what state it is in, and answer the question directly and briefly. For a game, give concrete tips or the best next move. If you cannot tell, say what you can see.'+gameTxt()+fileTxt()+memTxt()}
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
-function fmt(t){return esc(t).replace(/```[a-z]*\n?([\s\S]*?)```/g,(m,c)=>'<pre>'+c+'</pre>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
+const CUT='\n\n(I ran out of room. Say “continue” and I’ll finish.)';
+const CB=[];
+function unesc(s){return s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')}
+function isHtmlCode(l,c){return l==='html'||(!l&&/<\/?(html|body|script|div|canvas|style)\b/i.test(c))}
+function fmt(t){let s=esc(t);if((s.match(/```/g)||[]).length%2)s+='\n```';
+ return s.split(/(```[\s\S]*?```)/g).map(p=>{const m=p.match(/^```([a-zA-Z0-9+#]*)[ \t]*\n?([\s\S]*?)```$/);
+  if(!m)return p.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  const lang=(m[1]||'').toLowerCase(),code=unesc(m[2].replace(/\n$/,''));const i=CB.push({lang:lang,code:code})-1;
+  const canRun=/^(js|javascript|html)$/.test(lang)||isHtmlCode(lang,code);
+  return '<div class=cb><span>'+(lang||'code')+'</span><span class=cbs></span>'+(canRun?'<button class=cbb data-run="'+i+'">▶ Run</button>':'')+'<button class=cbb data-copy="'+i+'">Copy</button></div><pre>'+m[2]+'</pre>'}).join('')}
+
+const RUN={w:null,t:0};
+function rlog(k,v){const o=$('#ro');if(o.textContent.length>8000)return;o.textContent+=(k==='err'?'⚠ ':k==='warn'?'! ':'')+v+'\n';o.scrollTop=1e9}
+function runClose(){if(RUN.w){RUN.w.terminate();RUN.w=null}clearTimeout(RUN.t);$('#run').classList.remove('on');$('#rf').srcdoc='';$('#rf').style.display='none'}
+function workerBoot(){const s=a=>a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch(e){return String(x)}}).join(' ');
+ console.log=(...a)=>postMessage({k:'log',v:s(a)});console.info=console.log;console.warn=(...a)=>postMessage({k:'warn',v:s(a)});console.error=(...a)=>postMessage({k:'err',v:s(a)});
+ onerror=(m,u,l)=>{postMessage({k:'err',v:m+(l?' (line '+l+')':'')});return true}}
+function runCode(i){const c=CB[i];if(!c)return;const code=c.code;
+ if(RUN.w){RUN.w.terminate();RUN.w=null}clearTimeout(RUN.t);
+ $('#run').classList.add('on');$('#ro').textContent='';const rf=$('#rf');rf.srcdoc='';rf.style.display='none';
+ const html=isHtmlCode(c.lang,code);const dom=/\b(document|window|alert|prompt|confirm|canvas|getElementById|querySelector|localStorage|requestAnimationFrame)\b/.test(code);
+ if(!html&&!dom){
+  try{const blob=new Blob(['('+workerBoot.toString()+')();\n'+code+'\n;postMessage({k:"done"})'],{type:'text/javascript'});const w=new Worker(URL.createObjectURL(blob));RUN.w=w;let done=false;
+   w.onmessage=e=>{const d=e.data||{};if(d.k==='done'){done=true;if(!$('#ro').textContent)rlog('log','✓ Finished (nothing was printed).');return}rlog(d.k,d.v)};
+   w.onerror=e=>{rlog('err',(e.message||'Something went wrong')+(e.lineno?' (line '+(e.lineno-1)+')':''));if(e.preventDefault)e.preventDefault()};
+   RUN.t=setTimeout(()=>{if(RUN.w){RUN.w.terminate();RUN.w=null;if(!done)rlog('err','Stopped after 5 seconds. Is there a loop that never ends?')}},5000);return}catch(e){}}
+ const guard='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob: https:; media-src data: blob:; font-src data:; frame-src \'none\'; child-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'; connect-src \'none\'">';
+ const boot='<script>try{delete window.ZinoNative}catch(e){}try{window.ZinoNative=undefined}catch(e){}(function(){var s=function(a){return Array.prototype.map.call(a,function(x){try{return typeof x==="string"?x:JSON.stringify(x)}catch(e){return String(x)}}).join(" ")};var p=function(k,v){parent.postMessage({zr:1,k:k,v:v},"*")};console.log=function(){p("log",s(arguments))};console.info=console.log;console.warn=function(){p("warn",s(arguments))};console.error=function(){p("err",s(arguments))};window.alert=function(m){p("log","💬 "+m)};window.prompt=function(m,d){p("log","❓ "+m);return d||""};window.confirm=function(m){p("log","❓ "+m);return true};window.onerror=function(m,u,l){p("err",m+(l?" (line "+l+")":""));return true};window.addEventListener("unhandledrejection",function(e){p("err","Promise error: "+(e.reason&&e.reason.message||e.reason))})})()<\/script>';
+ let doc;const vp='<meta name="viewport" content="width=device-width,initial-scale=1">';
+ if(html){if(/<head[^>]*>/i.test(code))doc=code.replace(/<head[^>]*>/i,m=>m+guard+boot);else if(/<html[^>]*>/i.test(code))doc=code.replace(/<html[^>]*>/i,m=>m+'<head>'+vp+guard+boot+'</head>');else doc='<!doctype html><html><head>'+vp+guard+boot+'</head><body>'+code+'</body></html>'}
+ else doc='<!doctype html><html><head>'+vp+guard+boot+'<style>body{font-family:system-ui,sans-serif;margin:12px}</style></head><body><script>'+code.replace(/<\/script/gi,'<\\/script')+'\n<\/script></body></html>';
+ rf.style.display='block';rf.srcdoc=doc}
+window.addEventListener('message',e=>{const d=e.data;if(!d||!d.zr||e.source!==$('#rf').contentWindow)return;rlog(d.k,d.v)});
+function copyCode(i,b){const t=(CB[i]||{}).code||'';let ok=false;try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;left:-999px';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e){}
+ const done=()=>{b.textContent='Copied ✓';setTimeout(()=>{b.textContent='Copy'},1500)};if(ok)done();else if(navigator.clipboard)navigator.clipboard.writeText(t).then(done).catch(()=>{b.textContent='Select it by hand'})}
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;const r=t.closest('[data-run]');if(r){runCode(+r.dataset.run);return}const c=t.closest('[data-copy]');if(c)copyCode(+c.dataset.copy,c)});
 function add(c,t,h){const d=document.createElement('div');d.className='m '+c;if(h)d.innerHTML=h;else d.textContent=t;$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
 function show(d,items){const w=document.createElement('div');w.className='acts';items.filter(Boolean).forEach(a=>{if(a.note){const p=document.createElement('div');p.textContent=a.note;d.appendChild(p)}else{const e=document.createElement('a');e.textContent=a.label;e.href=a.href;w.appendChild(e)}});if(w.children.length)d.appendChild(w)}
 function act(k,v){
@@ -43,34 +81,37 @@ function send(text,img){
  const rm=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?remember (?:that )?(.{3,160})$/i);if(rm){addMem(rm[1]);add('a','🧠 Got it, I’ll remember that.');return}
  const fg=!img&&mode==='z'&&text.match(/^(?:hey |ok )?(?:zino[,:]?\s+)?forget (?:that )?(.{3,160})$/i);if(fg){forgetMem(fg[1]);add('a','🧠 Done, forgotten.');return}
  const pv=img?(N&&N.hasKey&&N.hasKey()?'g':'o'):prov;
-const isGw=/ai-gateway\.vercel\.sh/.test(oaUrl);const wantWeb=!img&&mode==='z'&&(web==='always'||(web==='auto'&&WEBRE.test(text)));const useWeb=pv==='g'&&wantWeb;const useWebO=pv==='o'&&isGw&&wantWeb;const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
- hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>'+(useWeb||useWebO?' Searching the web…':''));
- const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
+ const isGw=/ai-gateway\.vercel\.sh/.test(oaUrl);const wantWeb=!img&&mode==='z'&&(web==='always'||(web==='auto'&&WEBRE.test(text)));const own=wantWeb&&ls.get('wsrc','own')==='own'&&!!(N&&N.fileOp);const useWeb=pv==='g'&&wantWeb&&!own;const useWebO=pv==='o'&&isGw&&wantWeb&&!own;const hk=N&&(pv==='o'?(N.hasKeyFor&&N.hasKeyFor('oa')):N.hasKey());if(!hk){add('e','Add your '+(pv==='o'?'AI':'Gemini')+' key in Settings (⚙) first.');return}
+ hist.push({r:'u',t:(img?'[Screen] ':'')+text});busy=true;const w=add('a','','<span class=think><i></i><i></i><i></i></span>'+(useWeb||useWebO||own?' Searching the web…':''));
+ const go=(webCtx,webLinks)=>{const win=hist.slice(-20);while(win.length&&win[0].r!=='u')win.shift();
  const cts=win.map(x=>({role:x.r==='u'?'user':'model',parts:[{text:x.t}]}));
+ if(webCtx)cts[cts.length-1].parts[0].text+=webCtx;
  if(img){if(scr)cts[cts.length-1].parts[0].text+='\n\n(Visible text on screen: '+scr+')';cts[cts.length-1].parts.push({inline_data:{mime_type:'image/jpeg',data:img}})}
- const body=JSON.stringify(Object.assign({system_instruction:{parts:[{text:sys()}]},contents:cts},useWeb?{tools:[{google_search:{}}]}:{}));
+ const body=JSON.stringify(Object.assign({system_instruction:{parts:[{text:sys()}]},contents:cts},useWeb?{tools:[{google_search:{}}]}:{},mode==='c'?{generationConfig:{maxOutputTokens:8192}}:{}));
  let tries=0,mdl=model,done=false,stop=0;const BK=ls.get('bk','gemini-2.5-flash-lite');
  const handle=r=>{try{busy=false;let j={};try{j=JSON.parse(r.body)}catch(e){}
   const em=(j.error&&j.error.message)||'';
   if(r.code!==200){hist.pop();w.className='m e';w.textContent=r.code===0?'No internet: '+r.body:r.code===429?'Too many requests. Wait a moment and try again.':r.code===503?'Gemini is overloaded right now. Try again in a minute.':(pv==='o'?'AI error ':'Gemini error ')+r.code+(em?': '+em:'');return}
-  let out;if(pv==='o'){const ch=(j.choices||[])[0]||{};out=String((ch.message||{}).content||'').trim();if(!out)out='(No answer from the AI: '+(ch.finish_reason||'empty reply')+')'}else{const cd=(j.candidates||[])[0]||{};out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')'}
-  const items=[];
+  let out;if(pv==='o'){const ch=(j.choices||[])[0]||{};out=String((ch.message||{}).content||'').trim();if(out&&ch.finish_reason==='length')out+=CUT;if(!out)out='(No answer from the AI: '+(ch.finish_reason||'empty reply')+')'}else{const cd=(j.candidates||[])[0]||{};out=((cd.content||{}).parts||[]).map(p=>p.text||'').join('').trim();if(out&&cd.finishReason==='MAX_TOKENS')out+=CUT;if(!out)out='(No answer from Gemini: '+(cd.finishReason||(j.promptFeedback&&j.promptFeedback.blockReason)||'empty reply')+')'}
+  const items=[];(webLinks||[]).forEach(l=>items.push(l));
   if(mode==='z')out=out.replace(/\[\[(open|alarm|yt|sms|wa|call|remember|forget|game|file):\s*([^\]]{1,2000})\]\]/gi,(x,k,v)=>{items.push(act(k.toLowerCase(),v.trim()));return''}).trim();
   out=out||'Done.';if(pv==='g'){const gm=((j.candidates||[])[0]||{}).groundingMetadata||{};(gm.groundingChunks||[]).map(c=>c&&c.web).filter(Boolean).slice(0,3).forEach(s=>items.push({label:'🔗 '+String(s.title||'source').slice(0,40),href:s.uri}))}hist.push({r:'a',t:out});ls.set('hist',JSON.stringify(hist.slice(-40)));
   w.className='m a';w.innerHTML=fmt(out);show(w,items);speakIt(out)}catch(e){busy=false;w.className='m e';w.textContent='Error: '+(e&&e.message)}};
  const msgs=[{role:'system',content:sys()}].concat(win.map(x=>({role:x.r==='u'?'user':'assistant',content:x.t})));
- if(img){const l=msgs[msgs.length-1];l.content=[{type:'text',text:l.content+(scr?'\n\n(Visible text on screen: '+scr+')':'')},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+img}}]}
- const body2=JSON.stringify(Object.assign({model:img&&!isGw?'meta-llama/llama-4-scout-17b-16e-instruct':oaModel,messages:msgs},useWebO?{tools:[{type:'vercel:parallel_search',config:{mode:'fast'}}],tool_choice:'auto'}:{}));
+ if(webCtx){const l=msgs[msgs.length-1];if(typeof l.content==='string')l.content+=webCtx}
+if(img){const l=msgs[msgs.length-1];l.content=[{type:'text',text:l.content+(scr?'\n\n(Visible text on screen: '+scr+')':'')},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+img}}]}
+ const body2=JSON.stringify(Object.assign({model:img&&!isGw?'meta-llama/llama-4-scout-17b-16e-instruct':oaModel,messages:msgs},mode==='c'?{max_tokens:4096}:{},useWebO?{tools:[{type:'vercel:parallel_search',config:{mode:'fast'}}],tool_choice:'auto'}:{}));
  const fire=()=>{const id=String(Date.now())+'_'+tries+'_'+Math.floor(Math.random()*1e4);
-  const slow=setTimeout(()=>{if(!done&&tries<3){tries++;if(BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is slow, trying a backup…';fire()}},18000);
+  const slow=setTimeout(()=>{if(!done&&tries<3){tries++;if(BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is slow, trying a backup…';fire()}},mode==='c'?50000:18000);
   pend[id]=r=>{clearTimeout(slow);if(done)return;if([0,429,500,503,504].includes(r.code)&&tries<4){tries++;if(tries>=2&&BK&&mdl!==BK)mdl=BK;w.className='m a';w.textContent='Gemini is busy, trying again…';setTimeout(fire,1500*tries);return}done=true;clearTimeout(stop);handle(r)};
   try{if(pv==='o')N.askCompat(id,oaUrl,body2);else N.ask(id,mdl,body)}catch(e){clearTimeout(slow);delete pend[id];done=true;clearTimeout(stop);busy=false;w.className='m e';w.textContent='Could not reach the app: '+e.message}};
- stop=setTimeout(()=>{if(!done){done=true;busy=false;w.className='m e';w.textContent='No answer from Gemini after 80 seconds. It may be overloaded. Try again in a minute.'}},80000);
- fire()}
+ stop=setTimeout(()=>{if(!done){done=true;busy=false;w.className='m e';w.textContent='No answer from Gemini after 80 seconds. It may be overloaded. Try again in a minute.'}},mode==='c'?170000:80000);
+ fire()};
+ if(own){ownSearch(text).then(r=>go(r.ctx,r.links)).catch(()=>go('',[]))}else go('',[])}
 function render(){$('#log').innerHTML='';
- if(!hist.length)add('a',mode==='c'?'Hi! I’m ZINO CODE. Want a Bug Hunt, Tiny Steps, or a Mini Project?':'Hi, I’m ZINO. Try: open YouTube, open Sonic Dash, or wake me at 7:30.');
+ if(!hist.length)add('a',mode==='c'?'Hi! I’m ZINO CODE. Want a Bug Hunt, Tiny Steps, a Mini Project, or should I build something for you? Tap ▶ Run on my code to test it!':'Hi, I’m ZINO. Try: open YouTube, open Sonic Dash, or wake me at 7:30.');
  hist.forEach(m=>{const t=String((m&&m.t)||'');(m&&m.r==='u')?add('u',t):add('a','',fmt(t))})}
-function ui(){$('#t').textContent=mode==='c'?'ZINO CODE':'ZINO';$('#in').placeholder=mode==='c'?'Paste code or ask…':'Say: open YouTube'}
+function ui(){$('#t').textContent=mode==='c'?'ZINO CODE':'ZINO';$('#in').placeholder=mode==='c'?'Paste code, or say: build me a snake game':'Say: open YouTube'}
 function fresh(){hist=[];ls.set('hist','[]');render()}
 $('#go').onclick=()=>send($('#in').value);
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)send($('#in').value)});
@@ -85,7 +126,7 @@ function memTxt(){const a=getMem();return mode==='z'&&a.length?' What you rememb
 function kstate(i,s,has){$('#'+i).value='';$('#'+i).placeholder=has?'••••••••••••••••':'Paste key';$('#'+s).textContent=has?'✓ Saved on this phone. Paste a new one only to replace it.':'No key saved yet.'}
 function keyState(){kstate('key','ks',!!(N&&N.hasKey&&N.hasKey()));kstate('key2','ks2',!!(N&&N.hasKeyFor&&N.hasKeyFor('oa')));kstate('fk','ksf',!!(N&&N.hasKeyFor&&N.hasKeyFor('fish')))}
 function provUI(){const o=$('#prov').value==='o';$('#pg').style.display=o?'none':'block';$('#po').style.display=o?'block':'none'}
-function openSet(){const s=(i,v)=>{$('#'+i).value=v};s('prov',prov);s('preset',preset);s('url2',oaUrl);s('m2',oaModel);s('model',model);s('bkm',ls.get('bk','gemini-2.5-flash-lite'));s('web',web);s('mem',getMem().join('\n'));s('mode',mode);s('ct',ls.get('ct',''));s('th',ls.get('theme','auto'));s('qaa',ls.get('qa','YouTube, Spotify, Chrome, Camera'));s('sp',ls.get('speak','1'));s('ve',ls.get('veng','p'));s('fid',ls.get('fid',''));s('fm',ls.get('fm','s2.1-pro'));s('vr',ls.get('vr','1'));s('vp',ls.get('vp','1'));s('auto',N&&N.getAuto&&N.getAuto()?'1':'0');s('sty',ls.get('sty','ocean'));s('oc',ls.get('oc',''));s('osz',ls.get('osz','56'));s('pers',ls.get('pers','friendly'));s('pc',ls.get('pc',''));s('wk',N&&N.wakeOn&&N.wakeOn()?'1':'0');s('gc',ls.get('gc','0'));s('gspd',ls.get('gspd','16'));s('fc',ls.get('fc','0'));$('#fcst').textContent='File access: '+(N&&N.filesAllowed&&N.filesAllowed()?'allowed':'not allowed yet');$('#asst').textContent='Digital assistant: '+(N&&N.isAssistant&&N.isAssistant()?'ZINO is your assistant':'not set yet');s('gfw',ls.get('gfw','0'));s('gpk',ls.get('gpk','com.roblox.client'));s('gmin',ls.get('gmin','10'));s('gsx',ls.get('gsx','15'));s('gsy',ls.get('gsy','70'));s('gjx',ls.get('gjx','88'));s('gjy',ls.get('gjy','72'));s('gcs',ls.get('gcsens','15'));s('gci',ls.get('gci','0'));$('#wks').textContent=N&&N.wakeOn&&N.wakeOn()?'✓ Listening for Hey ZINO':'Off';$('#gcst').textContent='Calibration: '+(N&&N.calState?N.calState():'unknown')+(N&&N.agentOn&&N.agentOn()?' · ZINO is playing now':'');$('#accs').textContent=N&&N.accessOn&&N.accessOn()?'✓ Accessibility is on':'Accessibility is off. Tap the button, find ZINO, and turn it on.';$('#svmsg').textContent='';$('#ts').textContent='';keyState();provUI();$('#sh').classList.add('on')}
+function openSet(){const s=(i,v)=>{$('#'+i).value=v};s('prov',prov);s('preset',preset);s('url2',oaUrl);s('m2',oaModel);s('model',model);s('bkm',ls.get('bk','gemini-2.5-flash-lite'));s('web',web);s('mem',getMem().join('\n'));s('mode',mode);s('ct',ls.get('ct',''));s('th',ls.get('theme','auto'));s('qaa',ls.get('qa','YouTube, Spotify, Chrome, Camera'));s('sp',ls.get('speak','1'));s('ve',ls.get('veng','p'));s('fid',ls.get('fid',''));s('fm',ls.get('fm','s2.1-pro'));s('vr',ls.get('vr','1'));s('vp',ls.get('vp','1'));s('auto',N&&N.getAuto&&N.getAuto()?'1':'0');s('sty',ls.get('sty','ocean'));s('oc',ls.get('oc',''));s('osz',ls.get('osz','56'));s('pers',ls.get('pers','friendly'));s('pc',ls.get('pc',''));s('wk',N&&N.wakeOn&&N.wakeOn()?'1':'0');s('gc',ls.get('gc','0'));s('gspd',ls.get('gspd','16'));s('fc',ls.get('fc','0'));s('wsrc',ls.get('wsrc','own'));$('#fcst').textContent='File access: '+(N&&N.filesAllowed&&N.filesAllowed()?'allowed':'not allowed yet');$('#asst').textContent='Digital assistant: '+(N&&N.isAssistant&&N.isAssistant()?'ZINO is your assistant':'not set yet');s('gfw',ls.get('gfw','0'));s('gpk',ls.get('gpk','com.roblox.client'));s('gmin',ls.get('gmin','10'));s('gsx',ls.get('gsx','15'));s('gsy',ls.get('gsy','70'));s('gjx',ls.get('gjx','88'));s('gjy',ls.get('gjy','72'));s('gcs',ls.get('gcsens','15'));s('gci',ls.get('gci','0'));$('#wks').textContent=N&&N.wakeOn&&N.wakeOn()?'✓ Listening for Hey ZINO':'Off';$('#gcst').textContent='Calibration: '+(N&&N.calState?N.calState():'unknown')+(N&&N.agentOn&&N.agentOn()?' · ZINO is playing now':'');$('#accs').textContent=N&&N.accessOn&&N.accessOn()?'✓ Accessibility is on':'Accessibility is off. Tap the button, find ZINO, and turn it on.';$('#svmsg').textContent='';$('#ts').textContent='';keyState();provUI();$('#sh').classList.add('on')}
 function saveAll(){const msg=[];
  const k=$('#key').value.trim();if(k){if(N&&N.setKey){N.setKey(k);msg.push(N.hasKey()?'✓ Gemini key saved':'✗ Gemini key did not save')}else msg.push('✗ Update the app to save keys')}
  const k2=$('#key2').value.trim();if(k2){if(N&&N.setKeyFor){N.setKeyFor('oa',k2);msg.push(N.hasKeyFor('oa')?'✓ Key saved':'✗ Key did not save')}else msg.push('✗ Update the app to save keys')}
@@ -94,10 +135,10 @@ function saveAll(){const msg=[];
  oaUrl=$('#url2').value.trim()||(PRE[preset]||PRE.groq).u||PRE.groq.u;ls.set('oaurl',oaUrl);oaModel=$('#m2').value.trim()||(PRE[preset]||PRE.groq).m||PRE.groq.m;ls.set('oam',oaModel);
  model=$('#model').value.trim()||'gemini-2.5-flash';ls.set('model',model);ls.set('bk',$('#bkm').value.trim()||'gemini-2.5-flash-lite');web=$('#web').value;ls.set('web',web);
  setMem($('#mem').value.split('\n').map(s=>s.trim().slice(0,160)).filter(Boolean));
-ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
+ ls.set('theme',$('#th').value);ls.set('speak',$('#sp').value);ls.set('veng',$('#ve').value);ls.set('fid',$('#fid').value.trim());ls.set('fm',$('#fm').value.trim()||'s2.1-pro');ls.set('vr',$('#vr').value);ls.set('vp',$('#vp').value);applyVoice();
  if(N&&N.setAuto)N.setAuto($('#auto').value==='1');
  ls.set('sty',$('#sty').value);ls.set('oc',$('#oc').value);ls.set('osz',$('#osz').value);ls.set('pers',$('#pers').value);ls.set('pc',$('#pc').value.slice(0,300));applyLook();pushOrb();
- ls.set('gc',$('#gc').value);ls.set('fc',$('#fc').value);ls.set('gspd',String(Math.max(1,+$('#gspd').value||16)));
+ ls.set('gc',$('#gc').value);ls.set('fc',$('#fc').value);ls.set('wsrc',$('#wsrc').value);ls.set('gspd',String(Math.max(1,+$('#gspd').value||16)));
  const pc=(id,d)=>String(Math.min(100,Math.max(0,isNaN(parseFloat($('#'+id).value))?d:parseFloat($('#'+id).value))));
  ls.set('gfw',$('#gfw').value);ls.set('gpk',$('#gpk').value.trim()||'com.roblox.client');ls.set('gmin',String(Math.min(30,Math.max(1,Math.round(+$('#gmin').value||10)))));ls.set('gsx',pc('gsx',15));ls.set('gsy',pc('gsy',70));ls.set('gjx',pc('gjx',88));ls.set('gjy',pc('gjy',72));ls.set('gcsens',String(Math.max(1,+$('#gcs').value||15)));ls.set('gci',$('#gci').value);
  if(N&&N.startWake){if($('#wk').value==='1'&&!N.wakeOn()){const r=N.startWake();msg.push(r==='ok'?'✓ Hey ZINO is on':r==='perm'?'✗ Allow the microphone, then Save again':r==='overlay'?'✗ Turn on the floating orb permission first (Phone section)':'✗ Hey ZINO did not start')}else if($('#wk').value==='0'&&N.wakeOn())N.stopWake()}
@@ -114,6 +155,19 @@ function persTxt(){const p=ls.get('pers','friendly');if(p==='custom'){const c=ls
 function hueNow(){const oc=ls.get('oc','');return oc===''?(DH[ls.get('sty','ocean')]||220):+oc}
 function applyLook(){const s=ls.get('sty','ocean');['ocean','lav','vio','mono'].forEach(x=>document.body.classList.remove('st-'+x));document.body.classList.add('st-'+s);document.body.style.setProperty('--oh',String(hueNow()))}
 function pushOrb(){if(N&&N.setOrb)N.setOrb(hueNow(),ls.get('sty','ocean')==='mono'&&ls.get('oc','')==='',+ls.get('osz','56'))}
+function ownSearch(q){
+ return new Promise(res=>{
+  const fail='\n\n(Web search failed or found nothing. Say you could not check the web, and answer from what you know.)';
+  if(!N||!N.fileOp){res({ctx:'',links:[]});return}
+  let id='';try{id=JSON.parse(N.fileOp(JSON.stringify({op:'search_start',query:q.slice(0,200)}))).msg}catch(e){res({ctx:fail,links:[]});return}
+  const t0=Date.now();
+  const poll=()=>{let r=null;try{r=JSON.parse(N.fileOp(JSON.stringify({op:'search_get',id:id})))}catch(e){}
+   if(r&&r.msg==='pending'&&Date.now()-t0<15000){setTimeout(poll,300);return}
+   let list=[];try{list=JSON.parse(r.msg)}catch(e){}
+   if(!Array.isArray(list)||!list.length){res({ctx:fail,links:[]});return}
+   const lines=list.slice(0,5).map((x,i)=>(i+1)+'. '+x.title+' - '+x.snippet+' ('+x.url+')').join('\n');
+   res({ctx:'\n\n[Web search results fetched just now for: "'+q.slice(0,120)+'"]\n'+lines+'\n[Use these results to answer. Mention the source site names briefly. If they do not answer the question, say so.]',links:list.slice(0,3).map(x=>({label:'🔗 '+String(x.title).slice(0,40),href:x.url}))})};
+  poll()})}
 function fileTxt(){return ls.get('fc','0')==='1'?` You can manage files in the phone’s shared storage with tags on their own line: [[file:list|Download]] lists a folder; [[file:mkdir|Documents/School]] makes a folder; [[file:create|Documents/notes.txt|text to put inside]] makes a text file (never use a closing square bracket inside the text); [[file:move|Download/a.pdf|Documents/School]] moves or renames; [[file:open|Documents/notes.txt]] opens a file or folder. Paths are relative to shared storage. You cannot delete or overwrite anything. Use these only when the user asks, and afterwards say briefly what you did.`:''}
 function fileAct(v){
  if(ls.get('fc','0')!=='1')return{note:'File control is off. Turn it on in Settings, Files.'};
@@ -123,7 +177,7 @@ function fileAct(v){
  if(op==='create'){const j=rest.indexOf('|');o.path=(j<0?rest:rest.slice(0,j)).trim();o.content=j<0?'':rest.slice(j+1)}
  else if(op==='move'){const j=rest.indexOf('|');if(j<0)return{note:'I need both a source and a destination to move something.'};o.from=rest.slice(0,j).trim();o.to=rest.slice(j+1).trim()}
  else o.path=rest.trim();
- let r;try{r=JSON.parse(N.fileOp(JSON.stringify(o)))}catch(e){return{note:'That file action failed.'}}
+let r;try{r=JSON.parse(N.fileOp(JSON.stringify(o)))}catch(e){return{note:'That file action failed.'}}
  if(r.ok&&op==='open'&&AS)setTimeout(()=>N.closeAssist(),700);
  return{note:(r.ok?'📁 ':'⚠️ ')+r.msg}}
 function gameTxt(){return ls.get('gc','0')==='1'?' [[game:move forward 3; jump; turn left 90]] controls the game running behind the card with touch gestures: move forward/back/left/right N studs or seconds, jump, turn left/right N degrees. Use it only when the user asks you to control a game.':''}
@@ -151,6 +205,7 @@ function freeWill(goal){
 function stopFree(){if(N&&N.agentStop)N.agentStop();return{note:'🎮 Stopped.'}}
 $('#fcb').onclick=()=>{if(N&&N.filesAsk){const r=N.filesAsk();$('#fcst').textContent=r==='ok'?'File access: allowed':'File access: opening the permission screen…'}};
 $('#asb').onclick=()=>{if(N&&N.openAssistantSettings)N.openAssistantSettings()};
+$('#rx').onclick=runClose;
 $('#st').onclick=openSet;
 $('#sv').onclick=()=>{const m=saveAll();$('#svmsg').textContent=m;if(!m.includes('✗'))setTimeout(()=>$('#sh').classList.remove('on'),900)};
 $('#tp').onclick=testConn;
