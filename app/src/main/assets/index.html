@@ -41,6 +41,12 @@ header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
 .m{max-width:86%;margin:8px 0;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
 .u{margin-left:auto;background:var(--bubU);color:#fff}.a{background:var(--bubA)}.e{background:#b3263e;color:#fff}
 pre{background:#0b1020;color:#e6ecff;padding:10px;border-radius:10px;overflow-x:auto;white-space:pre}
+.cb{display:flex;align-items:center;gap:6px;margin:8px 0 3px;font-size:12px;opacity:.9}.cb .cbs{flex:1}.cb+pre{margin-top:0}
+.cbb{background:var(--chip);border:0;border-radius:10px;padding:6px 12px;font-weight:600;font-size:12px}
+#run{display:none;position:fixed;left:0;right:0;bottom:0;height:64%;z-index:60;background:var(--sh);color:var(--tx);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);flex-direction:column;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}#run.on{display:flex}
+.rh{display:flex;align-items:center;gap:8px;padding:2px 2px 8px}.rh b{flex:1}
+#rf{flex:1;min-height:120px;width:100%;border:0;border-radius:14px;background:#fff;display:none}
+#ro{margin:8px 0 0;max-height:36%;overflow:auto;background:rgba(0,0,0,.4);color:#e8eefc;padding:10px;border-radius:12px;font:12.5px/1.4 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}#ro:empty{display:none}
 .acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}.acts a{background:var(--bubU);color:#fff;text-decoration:none;padding:10px 14px;border-radius:14px;text-align:center;font-weight:650}
 #bar{display:flex;gap:8px;padding:8px 12px 12px}
 #in{flex:1;background:var(--inp);border:1px solid rgba(128,128,128,.3);border-radius:22px;color:var(--tx);padding:12px 16px;font:inherit}#in::placeholder{color:var(--sub)}
@@ -102,7 +108,8 @@ body.assist.wake #chat{animation:rise .4s ease-out}
 <label>Model</label><input id="m2">
 </div>
 <label>Web search (Gemini or Vercel AI Gateway)</label><select id="web"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select>
-<div class="st">With Vercel AI Gateway, search uses Parallel in fast mode, which Vercel lists as free through January 31, 2027 and then $5 per 1,000 searches.</div>
+<label>Web search engine</label><select id="wsrc"><option value="own">ZINO’s own search (works with any AI)</option><option value="built">Built-in (Gemini or Vercel AI Gateway)</option></select>
+<div class="st">ZINO’s own search looks the web up from your phone and hands the results to your AI, so it doesn’t need Gemini’s Google search. The built-in option uses Gemini’s Google search or Vercel’s search tool (free in fast mode through January 31, 2027, then $5 per 1,000 searches).</div>
 <div class="row"><button id="tp" style="background:var(--chip)">Test connection</button></div><div class="st" id="ts"></div>
 </details>
 <details><summary>💾 Memory</summary>
@@ -174,4 +181,5 @@ body.assist.wake #chat{animation:rise .4s ease-out}
 <div class="st" id="svmsg" style="font-weight:600"></div>
 <div class="row"><button id="sv" style="background:var(--bubU);color:#fff">Save</button><button id="cl" style="background:var(--chip)">Close</button></div>
 </div></div>
+<div id="run"><div class="rh"><b>▶ Output</b><button class="ib" id="rx">✕ Close</button></div><iframe id="rf" sandbox="allow-scripts"></iframe><pre id="ro"></pre></div>
 <script src="app.js"></script></body></html>
