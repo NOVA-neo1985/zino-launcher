@@ -23,9 +23,14 @@ import android.service.voice.VoiceInteractionSessionService
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.webkit.MimeTypeMap
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 // ---------- Digital assistant ----------
 
@@ -53,7 +58,6 @@ class ZinoSession(c: Context) : VoiceInteractionSession(c) {
         hide()
     }
 }
-
 // Android requires every assistant to also declare a recognition service.
 // ZINO has its own speech handling, so this one just says "not available".
 class ZinoRecognition : RecognitionService() {
@@ -146,6 +150,9 @@ object FileOps {
         } catch (e: Exception) {
             return res(false, "I couldn’t read that file request.")
         }
+        val op0 = o.optString("op").lowercase()
+        if (op0 == "search_start") return res(true, WebSearch.start(o.optString("query")))
+        if (op0 == "search_get") return res(true, WebSearch.get(o.optString("id")) ?: "pending")
         if (!allowed(ctx)) return res(false, "File access isn’t allowed yet. Open Settings, then Files, and tap Allow file access.")
         return try {
             when (o.optString("op").lowercase()) {
@@ -171,8 +178,7 @@ object FileOps {
         val more = if (items.size > 30) " (and " + (items.size - 30) + " more)" else ""
         return res(true, display(f) + ": " + names + more)
     }
-
-    private fun mkdir(path: String): String {
+private fun mkdir(path: String): String {
         val f = resolve(path) ?: return res(false, "That location isn’t allowed.")
         if (f.exists()) return res(false, display(f) + " already exists.")
         return if (f.mkdirs()) res(true, "Created folder " + display(f))
@@ -273,4 +279,115 @@ class ZinoFileProvider : ContentProvider() {
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?,
                         selectionArgs: Array<out String>?): Int = 0
+}
+
+// ---------- ZINO's own web search (no Gemini or Vercel tool needed) ----------
+// Asks DuckDuckGo first, and falls back to Wikipedia. Results are handed to whichever AI you use.
+object WebSearch {
+    private val results = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val counter = java.util.concurrent.atomic.AtomicInteger(0)
+    private const val UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+    fun start(query: String): String {
+        val id = "s" + counter.incrementAndGet()
+        if (results.size > 20) results.clear()
+        Thread {
+            val out = try {
+                search(query.trim().take(200))
+            } catch (e: Exception) {
+                "[]"
+            }
+            results[id] = out
+        }.start()
+        return id
+    }
+fun get(id: String): String? = results.remove(id)
+
+    private fun fetch(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "GET"
+        c.connectTimeout = 10000
+        c.readTimeout = 12000
+        c.setRequestProperty("User-Agent", UA)
+        c.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+        val code = c.responseCode
+        if (code !in 200..299) throw Exception("HTTP " + code)
+        val s = c.inputStream.bufferedReader().use { it.readText() }
+        return if (s.length > 600000) s.substring(0, 600000) else s
+    }
+
+    private fun cp(n: Int?): String =
+        if (n != null && n in 1..0x10FFFF) String(Character.toChars(n)) else ""
+
+    private fun clean(s: String): String {
+        var t = s.replace(Regex("<[^>]+>"), "")
+        t = Regex("&#x([0-9a-fA-F]+);").replace(t) { m -> cp(m.groupValues[1].toIntOrNull(16)) }
+        t = Regex("&#(\\d+);").replace(t) { m -> cp(m.groupValues[1].toIntOrNull()) }
+        t = t.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&nbsp;", " ")
+        return t.replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun realUrl(h0: String): String? {
+        val h = h0.replace("&amp;", "&")
+        val m = Regex("uddg=([^&]+)").find(h)
+        val u = if (m != null) URLDecoder.decode(m.groupValues[1], "UTF-8")
+        else if (h.startsWith("//")) "https:" + h
+        else h
+        if (!u.startsWith("http")) return null
+        if (u.contains("duckduckgo.com")) return null
+        return u
+    }
+
+    private fun duck(q: String): JSONArray {
+        val out = JSONArray()
+        val html = fetch("https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(q, "UTF-8"))
+        val opts = setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
+        val aRe = Regex("<a\\s+([^>]*result__a[^>]*)>(.*?)</a>", opts)
+        val snRe = Regex("result__snippet[^>]*>(.*?)</(?:a|div|td)>", opts)
+        val hrefRe = Regex("href=\"([^\"]+)\"")
+        val ms = aRe.findAll(html).toList()
+        for (i in ms.indices) {
+            val m = ms[i]
+            val href = hrefRe.find(m.groupValues[1])?.groupValues?.get(1) ?: continue
+            val url = realUrl(href) ?: continue
+            val title = clean(m.groupValues[2]).take(100)
+            if (title.isEmpty()) continue
+            val segEnd = if (i + 1 < ms.size) ms[i + 1].range.first else html.length
+            val seg = html.substring(m.range.last + 1, segEnd)
+            val snip = clean(snRe.find(seg)?.groupValues?.get(1) ?: "").take(220)
+            out.put(JSONObject().put("title", title).put("snippet", snip).put("url", url))
+            if (out.length() >= 6) break
+        }
+        return out
+    }
+
+    private fun wiki(q: String): JSONArray {
+        val out = JSONArray()
+        val body = fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
+            URLEncoder.encode(q, "UTF-8") + "&format=json&srlimit=4&utf8=1")
+        val arr = JSONObject(body).getJSONObject("query").getJSONArray("search")
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.put(JSONObject()
+                .put("title", o.optString("title"))
+                .put("snippet", clean(o.optString("snippet")))
+                .put("url", "https://en.wikipedia.org/?curid=" + o.optInt("pageid")))
+        }
+        return out
+    }
+
+    private fun search(q: String): String {
+        val a = try {
+            duck(q)
+        } catch (e: Exception) {
+            JSONArray()
+        }
+        if (a.length() > 0) return a.toString()
+        return try {
+            wiki(q).toString()
+        } catch (e: Exception) {
+            "[]"
+        }
+    }
 }
