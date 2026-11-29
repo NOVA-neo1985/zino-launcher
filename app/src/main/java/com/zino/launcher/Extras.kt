@@ -151,6 +151,7 @@ object FileOps {
             return res(false, "I couldn’t read that file request.")
         }
         val op0 = o.optString("op").lowercase()
+                if (op0.startsWith("proj_")) return StudioFiles.run(ctx, o)
         if (op0 == "search_start") return res(true, WebSearch.start(o.optString("query")))
         if (op0 == "search_get") return res(true, WebSearch.get(o.optString("id")) ?: "pending")
         if (!allowed(ctx)) return res(false, "File access isn’t allowed yet. Open Settings, then Files, and tap Allow file access.")
