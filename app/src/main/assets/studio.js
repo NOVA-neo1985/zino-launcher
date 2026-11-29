@@ -71,7 +71,6 @@ function iface(path,t){const o=[],all=(re,i)=>[...t.matchAll(re)].map(m=>m[i||1]
  else if(/\.html?$/.test(path)){const ids=all(/\sid=["']([^"']+)["']/g).map(x=>'#'+x),s=all(/<script[^>]+src=["']([^"']+)["']/g),l=all(/<link[^>]+href=["']([^"']+)["']/g);
   o.push('ids: '+ids.slice(0,25).join(' '));if(s.length)o.push('scripts: '+s.join(', '));if(l.length)o.push('css: '+l.join(', '))}
  return o.join(' | ').slice(0,600)}
-
 const ARCH_SYS=`You are the AI Project Architect for ZINO CODE. Plan a small multi-file web project that runs when index.html is opened: HTML, CSS and plain JavaScript only, no libraries, no modules (no import or export), no network, no images from the internet. Reply with ONLY one JSON object and nothing else:
 {"name":"short project name","summary":"one sentence","entry":"index.html","contracts":"bullet list of the shared names: global functions and objects, DOM ids, CSS classes, constants, and which file owns each","files":[{"path":"index.html","purpose":"what it contains","deps":["other paths it relies on"],"words":150}],"notes":"anything else"}
 Rules: 3 to 8 files. Use short lowercase paths like index.html, style.css, game.js (a folder like js/ is fine). index.html must be the first file and must link every css and js file with relative paths in the right load order (css in head, scripts at the end of body). All scripts share one global scope, so every name has exactly one owner file. Give each responsibility its own file. Give every file a realistic word count. Keep the total under the given limit and every file under 1200 words.`;
@@ -163,7 +162,6 @@ async function updateProject(req){const p=SP.cur;
  if(SP.running){add('e','Project Studio is already working. Say /stop to cancel.');return}
  spBegin(p);p.idea=req;
  try{slog('Planning the change…');await architect(p,req);await buildAll(p);await runFinish(p)}catch(e){slog('⚠ '+(e.message==='Stopped'?'Stopped.':e.message))}spEnd(p)}
-
 const nrm=s=>String(s).split('?')[0].split('#')[0].replace(/^\.?\//,'');
 const isUrl=s=>/^(?:[a-z]+:|\/\/|data:)/i.test(s);
 const entryOf=p=>(p.plan&&p.plan.entry&&p.files[p.plan.entry]!=null)?p.plan.entry:'index.html';
@@ -239,7 +237,6 @@ async function debugSnippet(raw){if(SP.running){add('e','Project Studio is busy.
  spBegin(p);SP.stage=2;try{wire(p);SP.forceFix=true;await testAndFix(p);SP.stage=5}catch(e){slog('⚠ '+(e.message==='Stopped'?'Stopped.':e.message))}spEnd(p);
  const out=html?p.files['index.html']:p.files['main.js'],er=p.errors||[];
  add('a','',fmt((er.length?'I found problems I could not fully fix:\n'+er.slice(0,3).join('\n'):'✅ It runs without errors.')+'\n\nHere is the checked code:\n```'+(html?'html':'js')+'\n'+out+'\n```'))}
-
 async function exportCur(){const p=SP.cur;if(!p||!Object.keys(p.files).length){add('a','Nothing to export yet. Build a project first with /game or /project.');return}
  if(!N||!N.fileOp||!N.filesAllowed){slog('Export needs the newest app version.');return}
  if(!N.filesAllowed()){N.filesAsk();slog('Allow file access, then tap Export again.');return}
@@ -259,25 +256,54 @@ function showMemory(){const ix=pjIndex(),pr=ls.get('zcm','');let h='<div><b>🧠
  ix.forEach(x=>{h+='<div class=tf>'+esc(x.name)+' · '+x.files+' files · '+(x.words||0)+'w</div><div class=tl>'+esc(x.summary||'')+'</div><div class=tb><button class=cbb data-st="open:'+x.id+'">Open</button><button class=cbb data-st="del:'+x.id+'">Delete</button></div>'});
  h+='<div class=tl>Coding preferences: '+(pr?esc(pr):'none yet. Say /remember I like pixel art')+'</div>';add('a','',h).classList.add('trk')}
 
-/* Commands and automatic activation */
-const HELP='🏗 Project Studio (ZINO CODE)\n/game idea → Game Studio builds a whole game\n/project idea → builds a multi-file web project\n/architect idea → plan only, build later\n/add change → add a feature to the current project\n/debug → test and fix the project (or paste code after /debug)\n/play · /export · /memory · /open name · /stop\n/remember preference → Code Memory\nOr say “make me a snake game” and I’ll offer to build it.';
+/* Automatic activation: abilities start by themselves when your message fits (the old / commands still work) */
+const HELP='🏗 Project Studio starts by itself in ZINO CODE:\n• Say what to build: “make me a space shooter game” → Game Studio\n• “plan an app for my homework” → the Architect makes a plan first\n• Paste code with an error, or say “my game keeps crashing” → Self-Debugger\n• “add a pause button to it” → updates your project\n• “play it” · “export it” · “my projects” · “continue my snake game”\n• “remember that I like pixel art” → Code Memory\n• “stop” cancels a build\n(The old / commands still work.)';
+const pjMode=()=>{const m=spCfg().mode;return m==='cmd'?'ask':m};
+const recentProj=()=>{const p=SP.cur;return p&&p.files&&Object.keys(p.files).length&&!p.temp&&(Date.now()-(p.updated||p.created||0)<7200000)?p:null};
+const REF='(?:it|this|that|the game|my game|the project|my project|the app|my app|the page|my page|the site|the website)';
+const GAMEW=/\b(game|platformer|shooter|snake|tetris|pong|flappy|rpg|clicker|puzzle|maze|racing|racer|tycoon|arcade|runner|breakout|minesweeper|trivia)\b/i;
 const BIGASK=t=>t.length>=20&&/\b(make|build|create|code|write|design|develop|program|generate)\b/i.test(t)&&/\b(game|app|website|web ?site|web ?page|platformer|snake|tetris|pong|flappy|calculator|to-?do|quiz|shooter|rpg|clicker|puzzle|dashboard|portfolio|landing page|chat ?bot|project|tool|simulator|tycoon|maze)\b/i.test(t)&&!/^(how|why|what|can you explain|explain|help me understand)\b/i.test(t);
-function studioCmd(t){if(spCfg().mode==='off')return false;let m;const echo=()=>{$('#in').value='';add('u',t)};
- if(/^\/(help|studio)\s*$/i.test(t)||/^studio help$/i.test(t)){echo();add('a',HELP);return true}
+const PLANASK=t=>t.length>=18&&/\b(plan|outline|architect|blueprint)\b/i.test(t)&&/\b(game|app|website|web ?site|project|program|tool|bot)\b/i.test(t)&&!/^(how|why|what|explain)\b/i.test(t);
+const BROKEN=new RegExp('\\b'+REF+'\\b[^.?!]{0,30}\\b(broken|crash\\w*|bug\\w*|error\\w*|doesn\'?t work|not working|isn\'?t working|won\'?t (start|run|load|work)|freez\w*|stuck|blank|black screen)\\b|\\b(fix|debug|test)\\b[^.?!]{0,15}\\b'+REF+'\\b','i');
+const EXPORTRE=/\b(export|download|zip|share|send)\b[^.?!]{0,40}\b(project|game|app|files?|code|it|this|that|everything)\b|\b(give|get) me (the|all the|my) files\b|\bsave (it|the game|the project) to my phone\b/i;
+const PLAYRE=new RegExp('^(?:please\\s+|ok\\s+|now\\s+)?(?:play|run|launch|start|open|test|try)\\b[^.?!]{0,25}\\b'+REF+'\\b','i');
+const ADDRE=new RegExp('^(?:(?:also|now|then|ok|can you|could you|please)\\s+)*(?:add|make|change|remove|update|give|put|increase|decrease|speed up|slow down)\\b[^.?!]*\\b'+REF+'\\b','i');
+const isCodeLine=l=>/[{};]|=>|\bfunction\b|\bconst\b|\blet\b|<\/?\w+[^>]*>|^\s*(def|class|import|if|for|while)\b/.test(l);
+function pastedCode(t){const f=t.match(/```[a-zA-Z0-9+#]*[ \t]*\n[\s\S]*?```/);if(f)return codeOf(f[0]);
+ const L=t.split('\n');if(L.length<4)return null;const hit=L.filter(isCodeLine).length;if(hit<Math.ceil(L.length*0.5))return null;
+ const i=L.findIndex(isCodeLine);return L.slice(Math.max(0,i)).join('\n')}
+function confirmBox(q,fn){SP.act=fn;SP.offer=add('a','','<div>'+q+'</div><div class=tb><button class=cbb data-st="do">✅ Yes</button><button class=cbb data-st="ans">💬 Just answer</button></div>')}
+function startBuild(t,kind){if(pjMode()==='auto')startProject(t,kind);else{SP.idea=t;SP.offer=add('a','','<div>This looks like a project. Want me to build it with Project Studio?</div><div class=tb><button class=cbb data-st="go:web">🏗 Build project</button><button class=cbb data-st="go:game">🎮 As a game</button><button class=cbb data-st="ans">💬 Just answer</button></div>')}}
+function studioCmd(t){if(pjMode()==='off')return false;let m;const echo=()=>{$('#in').value='';add('u',t)};
+ /* old slash commands (shortcuts) */
+ if(/^\/(help|studio)\s*$/i.test(t)){echo();add('a',HELP);return true}
  if(/^\/(game|project|build|architect|add)\s*$/i.test(t)){echo();add('a','Add your idea after the command, for example: /game a space shooter');return true}
- if((m=t.match(/^\/game\s+([\s\S]{3,})$/i))||(m=t.match(/^game studio[:,]?\s+([\s\S]{3,})$/i))){echo();startProject(m[1].trim(),'game');return true}
- if((m=t.match(/^\/(?:project|build)\s+([\s\S]{3,})$/i))||(m=t.match(/^(?:build|make|create) (?:me )?a project[:,]?\s+([\s\S]{3,})$/i))){echo();startProject(m[1].trim(),'web');return true}
+ if((m=t.match(/^\/game\s+([\s\S]{3,})$/i))){echo();startProject(m[1].trim(),'game');return true}
+ if((m=t.match(/^\/(?:project|build)\s+([\s\S]{3,})$/i))){echo();startProject(m[1].trim(),'web');return true}
  if((m=t.match(/^\/architect\s+([\s\S]{3,})$/i))){echo();startProject(m[1].trim(),'web',true);return true}
- if((m=t.match(/^\/(?:add|update|change)\s+([\s\S]{3,})$/i))||(m=t.match(/^add (?:a )?feature[:,]?\s+([\s\S]{3,})$/i))){echo();updateProject(m[1].trim());return true}
+ if((m=t.match(/^\/(?:add|update|change)\s+([\s\S]{3,})$/i))){echo();updateProject(m[1].trim());return true}
  if(/^\/stop\s*$/i.test(t)){echo();if(SP.running){SP.cancel=true;slog('Stopping…')}else add('a','Nothing is running.');return true}
  if(/^\/(export|share)\s*$/i.test(t)){echo();exportCur();return true}
  if(/^\/play\s*$/i.test(t)){echo();playCur();return true}
- if((m=t.match(/^\/(?:debug|test|fix)\b\s*([\s\S]*)$/i))){echo();if(m[1].trim().length>20)debugSnippet(m[1]);else if(SP.cur&&Object.keys(SP.cur.files).length){SP.forceFix=true;retest()}else add('a','Build a project first, or paste code after /debug.');return true}
- if(/^\/(memory|projects)\s*$/i.test(t)||/^my projects$/i.test(t)){echo();showMemory();return true}
- if((m=t.match(/^\/open\s+(.+)$/i))){echo();const x=pjIndex().find(i=>i.name.toLowerCase().includes(m[1].trim().toLowerCase()));if(x)openById(x.id);else add('a','I could not find that project. Say /memory to see them.');return true}
+ if((m=t.match(/^\/(?:debug|test|fix)\b\s*([\s\S]*)$/i))){echo();if(m[1].trim().length>20)debugSnippet(m[1]);else if(recentProj()){SP.forceFix=true;retest()}else add('a','Build a project first, or paste code after /debug.');return true}
+ if(/^\/(memory|projects)\s*$/i.test(t)){echo();showMemory();return true}
+ if((m=t.match(/^\/open\s+(.+)$/i))){echo();const x=pjIndex().find(i=>i.name.toLowerCase().includes(m[1].trim().toLowerCase()));if(x)openById(x.id);else add('a','I could not find that project. Say “my projects” to see them.');return true}
  if((m=t.match(/^\/remember\s+(.{3,200})$/i))){echo();addPref(m[1]);add('a','🧠 Saved to Code Memory.');return true}
- if(SP.running){echo();add('e','Project Studio is still working. Say /stop to cancel.');return true}
- if(spCfg().mode==='auto'&&BIGASK(t)){echo();SP.idea=t;SP.offer=add('a','','<div>This looks like a project. Want me to build it with Project Studio?</div><div class=tb><button class=cbb data-st="go:web">🏗 Build project</button><button class=cbb data-st="go:game">🎮 As a game</button><button class=cbb data-st="ans">💬 Just answer</button></div>');return true}
+ /* automatic activation by condition */
+ if(SP.running){echo();if(/^(stop|cancel|abort|enough|never ?mind)\b/i.test(t)&&t.length<40){SP.cancel=true;slog('Stopping…')}else add('e','Project Studio is still working. Say “stop” to cancel.');return true}
+ if(/^(help|studio help|what can (you|zino code) do)\??$/i.test(t)){echo();add('a',HELP);return true}
+ if((m=t.match(/^(?:please\s+)?(?:remember|note)\s+(?:that\s+)?((?:i|my)\b.{3,200})$/i))){echo();addPref(m[1]);add('a','🧠 Got it. Saved to Code Memory: '+m[1]);return true}
+ if(/^(?:show |open )?(?:me )?(?:my |all my )?(?:projects|games|creations)\??$|^what (?:did|have) i (?:build|built|make|made|create|created)\b/i.test(t)){echo();showMemory();return true}
+ if((m=t.match(/^(?:continue|resume|open|load|reopen)\s+(?:with\s+)?(?:my\s+|the\s+)?(.{3,40}?)(?:\s+(?:game|project|app))?$/i))){const q=m[1].toLowerCase(),x=pjIndex().find(i=>i.name.toLowerCase().includes(q)||q.includes(i.name.toLowerCase()));if(x){echo();openById(x.id);return true}}
+ const code=pastedCode(t);
+ if(code&&/\b(error|errors|bug|bugs|broken|doesn'?t work|does not work|not working|won'?t (run|work|load|start)|crash\w*|undefined|not defined|not a function|exception|fix|debug|check|test|review|wrong)\b/i.test(t.replace(/```[\s\S]*?```/g,''))){echo();debugSnippet(code);return true}
+ const cur=recentProj();
+ if(cur&&t.length<160&&BROKEN.test(t)){echo();SP.forceFix=true;retest();return true}
+ if(cur&&t.length<90&&EXPORTRE.test(t)){echo();exportCur();return true}
+ if(cur&&t.length<70&&PLAYRE.test(t)){echo();playCur();return true}
+ if(cur&&t.length>=10&&ADDRE.test(t)){echo();if(pjMode()==='auto')updateProject(t);else confirmBox('Change your project “'+esc(cur.name)+'” with this?',()=>updateProject(t));return true}
+ if(PLANASK(t)){echo();startProject(t,GAMEW.test(t)?'game':'web',true);return true}
+ if(BIGASK(t)){echo();startBuild(t,GAMEW.test(t)?'game':'web');return true}
  return false}
 
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-st]');if(!b)return;const i=b.dataset.st.indexOf(':'),k=i<0?b.dataset.st:b.dataset.st.slice(0,i),a=i<0?'':b.dataset.st.slice(i+1);
@@ -286,6 +312,7 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
  else if(k==='add'){$('#in').value='/add ';$('#in').focus()}else if(k==='build')continueBuild();
  else if(k==='folder'&&SP.cur&&SP.cur.exported&&N&&N.fileOp)N.fileOp(JSON.stringify({op:'open',path:'Documents/ZINO Projects/'+SP.cur.exported}));
  else if(k==='open')openById(a);else if(k==='del'){pjDelete(a);showMemory()}
+ else if(k==='do'){const o=SP.offer;if(o&&o.remove)o.remove();const f=SP.act;SP.act=null;if(f)f()}
  else if(k==='go'){const o=SP.offer;if(o&&o.remove)o.remove();startProject(SP.idea,a)}
  else if(k==='ans'){const o=SP.offer;if(o){const u=o.previousElementSibling;if(u&&u.classList.contains('u'))u.remove();o.remove()}SP.skip=true;send(SP.idea)}});
 
@@ -297,12 +324,12 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 /* Tool buttons, settings and styles */
 (function(){const css=document.createElement('style');css.textContent='.pbar{height:8px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden;margin:8px 0}.pbar i{display:block;height:100%;background:linear-gradient(90deg,#4f8cff,#7be0a8);border-radius:99px;transition:width .4s}.trk{max-width:96%}.trk .tf{font:13px/1.55 ui-monospace,monospace;margin:6px 0}.trk .tl{opacity:.75;font-size:12.5px;margin-top:4px}.trk .tb{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#stools{display:none;gap:8px;overflow-x:auto;padding:0 14px 6px;flex:none}#stools button{flex:none;white-space:nowrap}';document.head.appendChild(css);
  const bar=document.createElement('div');bar.id='stools';
- [['🎮 Game','/game '],['🧭 Plan','/architect '],['🏗 Project','/project '],['🐞 Debug','!/debug'],['📦 Export','!/export'],['🧠 Memory','!/memory']].forEach(x=>{const c=document.createElement('button');c.className='cbb';c.textContent=x[0];
-  c.onclick=()=>{if(x[1][0]==='!'){studioCmd(x[1].slice(1))}else{$('#in').value=x[1];$('#in').focus()}};bar.appendChild(c)});
+ [['🎮 Game','Make me a game: '],['🧭 Plan','Plan a project: '],['🏗 Project','Build a project: '],['🐞 Debug','!debug'],['📦 Export','!export'],['🧠 Memory','!memory']].forEach(x=>{const c=document.createElement('button');c.className='cbb';c.textContent=x[0];
+  c.onclick=()=>{if(x[1][0]==='!'){const k=x[1].slice(1);if(k==='debug'){if(recentProj()){SP.forceFix=true;retest()}else add('a','Build a project first, or paste code that has an error.')}else if(k==='export')exportCur();else showMemory()}else{$('#in').value=x[1];$('#in').focus()}};bar.appendChild(c)});
  const lg=$('#log');if(lg&&lg.parentNode)lg.parentNode.insertBefore(bar,lg);
  setInterval(()=>{bar.style.display=(mode==='c'&&document.body.classList.contains('chat')&&spCfg().mode!=='off')?'flex':'none'},600);
- const d=document.createElement('details');d.innerHTML='<summary>🏗 Project Studio</summary><label>Activation</label><select id="pjm"><option value="auto">Auto (asks before building)</option><option value="cmd">Commands only</option><option value="off">Off</option></select><label>Self-Debugger</label><select id="pjf"><option value="1">Fix errors automatically</option><option value="0">Only show errors</option></select><label>Words per project (limit)</label><select id="pjw"><option value="1500">1,500</option><option value="3000">3,000</option><option value="5000">5,000</option></select><div class="st">Used in ZINO CODE. Commands: /game, /project, /architect, /add, /debug, /play, /export, /memory. Say /help in ZINO CODE to see them.</div>';
+ const d=document.createElement('details');d.innerHTML='<summary>🏗 Project Studio</summary><label>Activation</label><select id="pjm"><option value="auto">Automatic (starts when your message fits)</option><option value="ask">Ask before building</option><option value="off">Off</option></select><label>Self-Debugger</label><select id="pjf"><option value="1">Fix errors automatically</option><option value="0">Only show errors</option></select><label>Words per project (limit)</label><select id="pjw"><option value="1500">1,500</option><option value="3000">3,000</option><option value="5000">5,000</option></select><div class="st">Used in ZINO CODE. It starts by itself: say “make me a space shooter game”, paste code with an error, or say “export it”. Say “help” in ZINO CODE to see everything.</div>';
  const card=$('#card2');if(card){const all=[...card.querySelectorAll('details')],ph=all.find(x=>/Phone/.test(x.textContent.slice(0,16)));if(ph)card.insertBefore(d,ph);else card.appendChild(d)}
- const load=()=>{[['pjm','auto'],['pjf','1'],['pjw','5000']].forEach(x=>{const el=$('#'+x[0]);if(el)el.value=ls.get(x[0],x[1])})};load();
+ const load=()=>{[['pjm','auto'],['pjf','1'],['pjw','5000']].forEach(x=>{const el=$('#'+x[0]);if(el){let v=ls.get(x[0],x[1]);if(x[0]==='pjm'&&v==='cmd')v='ask';el.value=v}})};load();
  ['pjm','pjf','pjw'].forEach(id=>{const el=$('#'+id);if(el)el.onchange=()=>ls.set(id,el.value)});
  const st=$('#st');if(st)st.addEventListener('click',()=>setTimeout(load,0))})();
