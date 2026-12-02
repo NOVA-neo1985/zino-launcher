@@ -1,0 +1,277 @@
+/* ZINO ANIMATE - part 1 of 3: Blender link, job builder (needs the Project Studio files) */
+const AN={running:false,cancel:false,cur:null,log:[],stage:0,tr:null,imgs:[],pending:null,jobn:0,wait:0};
+const ANST=['Plan','Script','Send','Build','Render','Fix','Done'];
+const anCfg=()=>{const r=String(ls.get('anr','640x360')||'640x360').split('x').map(Number);
+ return{folder:String(ls.get('anf','Download/ZINO_Animate')||'Download/ZINO_Animate').replace(/^\/+|\/+$/g,''),engine:ls.get('ane','BLENDER_RENDER'),rx:r[0]||640,ry:r[1]||360,frames:+ls.get('ann','72')||72,fix:Math.max(0,Math.min(3,+ls.get('anx','3')))}};
+function anNative(o){if(!N||!N.fileOp)return{ok:false,msg:'This needs the newest app version.'};
+ try{return JSON.parse(N.fileOp(JSON.stringify(Object.assign({folder:anCfg().folder},o))))}catch(e){return{ok:false,msg:String(e&&e.message||e)}}}
+
+/* The link that runs inside Blender 2.78b (Python 3.5). It checks the inbox folder every second. */
+const LISTENER_PY=`# ZINO Blender Link for Blender 2.78b (Python 3.5)
+# Run this file once inside Blender: Text Editor > Open > this file > Run Script (Alt+P).
+import bpy, os, sys, io, json, time, glob, traceback
+
+def _base():
+    try:
+        return os.path.dirname(os.path.abspath(__file__))
+    except NameError:
+        pass
+    for t in bpy.data.texts:
+        if t.filepath and 'zino_listener' in t.filepath.lower():
+            return os.path.dirname(bpy.path.abspath(t.filepath))
+    return os.getcwd()
+
+BASE = _base()
+INBOX = os.path.join(BASE, 'inbox')
+OUT = os.path.join(BASE, 'outbox')
+for _d in (INBOX, OUT):
+    if not os.path.isdir(_d):
+        os.makedirs(_d)
+STATE = {'busy': False, 'last': '', 'jobs': 0}
+
+def beat(note):
+    try:
+        with open(os.path.join(BASE, 'status.json'), 'w') as f:
+            json.dump({'alive': time.time(), 'note': note, 'blender': bpy.app.version_string,
+                       'busy': STATE['busy'], 'last': STATE['last'], 'jobs': STATE['jobs']}, f)
+    except Exception:
+        pass
+
+def run_job(path):
+    name = os.path.basename(path)[:-3]
+    res = {'id': name, 'ok': True, 'error': '', 'log': '', 'files': []}
+    buf = io.StringIO()
+    old = sys.stdout
+    sys.stdout = buf
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            src = f.read()
+        g = {'__name__': '__zino_job__', 'ZINO_OUT': OUT, 'ZINO_ID': name, 'ZINO_RESULT': res}
+        exec(compile(src, 'job.py', 'exec'), g)
+    except Exception:
+        res['ok'] = False
+        res['error'] = traceback.format_exc()[-3500:]
+    finally:
+        sys.stdout = old
+    res['log'] = buf.getvalue()[-2500:]
+    try:
+        res['files'] = sorted(x for x in os.listdir(OUT) if x.startswith(name))
+    except Exception:
+        pass
+    with open(os.path.join(OUT, name + '.json'), 'w', encoding='utf-8') as f:
+        json.dump(res, f)
+    try:
+        os.replace(path, os.path.join(OUT, name + '.py.done'))
+    except Exception:
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+    STATE['jobs'] += 1
+    STATE['last'] = name
+
+class ZinoLink(bpy.types.Operator):
+    bl_idname = 'wm.zino_link'
+    bl_label = 'ZINO Blender Link'
+    _timer = None
+
+    def modal(self, context, event):
+        if event.type == 'TIMER' and not STATE['busy']:
+            beat('idle')
+            jobs = sorted(glob.glob(os.path.join(INBOX, '*.py')))
+            if jobs:
+                STATE['busy'] = True
+                beat('busy')
+                try:
+                    run_job(jobs[0])
+                finally:
+                    STATE['busy'] = False
+                    beat('idle')
+        return {'PASS_THROUGH'}
+
+    def invoke(self, context, event):
+        wm = context.window_manager
+        self._timer = wm.event_timer_add(1.0, context.window)
+        wm.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+try:
+    bpy.utils.register_class(ZinoLink)
+except ValueError:
+    pass
+
+def _start():
+    try:
+        bpy.ops.wm.zino_link('INVOKE_DEFAULT')
+        return True
+    except Exception:
+        return False
+
+if not bpy.app.driver_namespace.get('zino_link'):
+    bpy.app.driver_namespace['zino_link'] = True
+    beat('starting')
+    if not _start():
+        def _late(scene):
+            if _start():
+                try:
+                    bpy.app.handlers.scene_update_pre.remove(_late)
+                except ValueError:
+                    pass
+        bpy.app.handlers.scene_update_pre.append(_late)
+    print('ZINO Blender Link is running. Folder: ' + BASE)
+`;
+
+/* Every job = this header + the scene script from the AI + this tail. Python 3.5, Blender 2.7x API. */
+const JOB_HEAD=`# ZINO job (made by ZINO ANIMATE). Runs inside Blender 2.78b.
+import bpy, os, math, random, traceback
+from mathutils import Vector, Euler, Color
+OUT = ZINO_OUT
+JID = ZINO_ID
+R = ZINO_RESULT
+`;
+const JOB_TAIL=`
+def zino_look_at(obj, target):
+    d = Vector(target) - Vector(obj.location)
+    obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+
+def zino_add(obj):
+    bpy.context.scene.objects.link(obj)
+    return obj
+
+def zino_material(name, rgb, emit=0.0, shadeless=False):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = tuple(rgb)[:3]
+    m.emit = emit
+    m.use_shadeless = shadeless
+    if ENGINE == 'CYCLES':
+        m.use_nodes = True
+        n = m.node_tree.nodes.get('Diffuse BSDF')
+        if n is not None:
+            n.inputs[0].default_value = tuple(rgb)[:3] + (1.0,)
+    return m
+
+def zino_clear():
+    sc = bpy.context.scene
+    for o in list(sc.objects):
+        sc.objects.unlink(o)
+        bpy.data.objects.remove(o)
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.lamps, bpy.data.cameras, bpy.data.curves, bpy.data.textures, bpy.data.actions):
+        for b in list(coll):
+            if b.users == 0:
+                coll.remove(b)
+
+def zino_prepare():
+    sc = bpy.context.scene
+    sc.frame_start = 1
+    sc.frame_end = FRAMES
+    sc.render.fps = 24
+    sc.frame_set(1)
+
+def zino_run_body():
+    g = {'bpy': bpy, 'math': math, 'random': random, 'Vector': Vector, 'Euler': Euler, 'Color': Color,
+         'zino_look_at': zino_look_at, 'zino_add': zino_add, 'zino_material': zino_material, '__name__': 'zino_scene'}
+    exec(compile(BODY, 'scene.py', 'exec'), g)
+
+def zino_finish():
+    sc = bpy.context.scene
+    cam = sc.camera
+    if cam is None:
+        for o in sc.objects:
+            if o.type == 'CAMERA':
+                cam = o
+                break
+    if cam is None:
+        cd = bpy.data.cameras.new('ZinoCam')
+        cam = bpy.data.objects.new('ZinoCam', cd)
+        sc.objects.link(cam)
+        cam.location = (8.0, -8.0, 6.0)
+        zino_look_at(cam, (0.0, 0.0, 1.0))
+    sc.camera = cam
+    if not any(o.type == 'LAMP' for o in sc.objects):
+        ld = bpy.data.lamps.new('ZinoSun', 'SUN')
+        lo = bpy.data.objects.new('ZinoSun', ld)
+        sc.objects.link(lo)
+        lo.rotation_euler = (0.8, 0.2, 0.6)
+    sc.update()
+
+def zino_setup_render():
+    sc = bpy.context.scene
+    sc.render.engine = ENGINE
+    sc.render.resolution_x = RX
+    sc.render.resolution_y = RY
+    sc.render.resolution_percentage = 100
+    sc.render.use_file_extension = False
+    if ENGINE == 'CYCLES':
+        sc.cycles.samples = 24
+
+def zino_stills():
+    sc = bpy.context.scene
+    sc.render.image_settings.file_format = 'PNG'
+    a = sc.frame_start
+    b = sc.frame_end
+    out = []
+    for f in sorted(set([a, (a + b) // 2, b])):
+        sc.frame_set(f)
+        sc.render.filepath = os.path.join(OUT, '%s_f%04d.png' % (JID, f))
+        bpy.ops.render.render(write_still=True)
+        out.append(f)
+    R['frames'] = out
+
+def zino_anim():
+    sc = bpy.context.scene
+    if sc.frame_end - sc.frame_start > 143:
+        sc.frame_end = sc.frame_start + 143
+    try:
+        sc.render.image_settings.file_format = 'FFMPEG'
+        sc.render.ffmpeg.format = 'MPEG4'
+        sc.render.ffmpeg.codec = 'H264'
+        sc.render.filepath = os.path.join(OUT, JID + '_anim.mp4')
+        bpy.ops.render.render(animation=True)
+        R['video'] = JID + '_anim.mp4'
+    except Exception:
+        sc.render.image_settings.file_format = 'PNG'
+        sc.render.filepath = os.path.join(OUT, JID + '_anim_')
+        bpy.ops.render.render(animation=True)
+        R['video'] = ''
+
+try:
+    if KIND == 'scene':
+        zino_clear()
+        zino_prepare()
+        try:
+            zino_run_body()
+        except Exception:
+            R['ok'] = False
+            R['scene_error'] = True
+            R['error'] = traceback.format_exc()[-3500:]
+        if R.get('ok', True):
+            zino_finish()
+            zino_setup_render()
+            zino_stills()
+            try:
+                bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, NAME + '.blend'), copy=True)
+                R['blend'] = NAME + '.blend'
+            except Exception:
+                R['blend'] = ''
+            with open(os.path.join(OUT, NAME + '_script.py'), 'w', encoding='utf-8') as _f:
+                _f.write(BODY)
+    elif KIND == 'still':
+        zino_finish()
+        zino_setup_render()
+        zino_stills()
+    elif KIND == 'anim':
+        zino_finish()
+        zino_setup_render()
+        zino_anim()
+except Exception:
+    R['ok'] = False
+    R['error'] = traceback.format_exc()[-3500:]
+`;
+function anJob(kind,sc,cfg){const nm=String(sc.name||'scene').replace(/[^A-Za-z0-9_]/g,'_').slice(0,30)||'scene';
+ return JOB_HEAD+'BODY = '+JSON.stringify(sc.script||'')+'\nENGINE = '+JSON.stringify(cfg.engine)+'\nRX = '+cfg.rx+'\nRY = '+cfg.ry+'\nFRAMES = '+cfg.frames+'\nNAME = '+JSON.stringify(nm)+'\nKIND = '+JSON.stringify(kind)+'\n'+JOB_TAIL}
+function anJobId(){AN.jobn++;return 'job_'+Date.now().toString(36)+'_'+AN.jobn}
+
+/* Connection check: the link in Blender touches status.json every second */
+function anConn(){const r=anNative({op:'proj_anim_status'});if(!r.ok)return{ok:false,why:r.msg};let s={},st={};
+ try{s=JSON.parse(r.msg)}catch(e){}try{st=JSON.parse(s.text||'{}')}catch(e){}
+ const age=+s.age;return{ok:!!s.exists&&age<(st.busy?240:9),busy:!!st.busy,age:age,ver:st.blender||'',exists:!!s.exists}}
