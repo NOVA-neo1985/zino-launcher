@@ -43,7 +43,7 @@ function anBeginRun(sc){AN.cur=sc;AN.running=true;AN.cancel=false;SP.cancel=fals
 function anEndRun(sc,restore){restore();AN.running=false;AN.cancel=false;SP.cancel=false;if(sc&&sc.script)anSave(sc);anDraw()}
 
 async function anBuild(desc,change){
- if(typeof llm!=='function'){add('e','ZINO ANIMATE needs the Project Studio files (studio1.js). Add them first.');return}
+ if(typeof llm!=='function'){add('e','ZINO ANIMATE needs the Project Studio files (studio.js). Add them first.');return}
  if(AN.running||SP.running){add('e','Something is already building. Say “stop” to cancel it.');return}
  const cfg=anCfg(),old=change&&AN.cur?AN.cur:null,sc=old||{id:'s'+Date.now().toString(36),name:slug(desc.slice(0,28)),idea:desc,created:Date.now(),script:'',plan:null};
  anBeginRun(sc);const restore=anHook();
