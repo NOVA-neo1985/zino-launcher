@@ -1,4 +1,3 @@
-
 const AN={running:false,cancel:false,cur:null,log:[],stage:0,tr:null,imgs:[],pending:null,jobn:0,wait:0};
 const ANST=['Plan','Script','Send','Build','Render','Fix','Done'];
 const anCfg=()=>{const r=String(ls.get('anr','640x360')||'640x360').split('x').map(Number);
