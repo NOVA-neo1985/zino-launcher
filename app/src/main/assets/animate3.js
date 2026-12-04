@@ -16,7 +16,7 @@ function anFolder(){const r=anNative({op:'open',path:anCfg().folder});if(r&&r.ok
 const ANREF='(?:it|this|that|the scene|my scene|the animation|my animation|the camera|the fire|the light|the lights|the ground|the sky)';
 const ANCHANGE=new RegExp('^(?:(?:also|now|then|ok|can you|could you|please)\\s+)*(?:add|make|change|remove|put|give|turn|move|speed up|slow down|increase|decrease|replace|rotate|scale)\\b[^.?!]*\\b'+ANREF+'\\b','i');
 function anCmd(t){const echo=()=>{$('#in').value='';add('u',t)};let m;
- if(AN.running||SP.running){echo();if(/^(stop|cancel|abort|enough|never ?mind)\b/i.test(t)&&t.length<40){AN.cancel=true;SP.cancel=true;alog('Stopping…')}else add('e','Still working. Say “stop” to cancel.');return true}
+ if(AN.running||(typeof SP!=='undefined'&&SP&&SP.running)){{echo();if(/^(stop|cancel|abort|enough|never ?mind)\b/i.test(t)&&t.length<40) if(typeof SP!=='undefined'&&SP)SP.cancel=true;alog('Stopping…')}else add('e','Still working. Say “stop” to cancel.');return true}
  if(/^(help|what can you do|what do you do)\??$/i.test(t)){echo();add('a',AN_HELP);return true}
  if(/^(set ?up|connect|link)\b.{0,30}$|^how (do i|to|can i) (set ?up|connect|link)\b/i.test(t)){echo();anSetup();return true}
  if(/^(stop|close|quit|shut ?down) (the )?(blender|link|background)\b/i.test(t)){echo();const r=anNative({op:'proj_anim_job',name:anJobId(),content:"import os\nopen(os.path.join(os.path.dirname(ZINO_OUT), 'STOP'), 'w').close()\n"});add('a',r.ok?'🛑 Told the background Blender to shut down. Start it again from Winlator when you need it.':'⚠ '+r.msg);return true}
