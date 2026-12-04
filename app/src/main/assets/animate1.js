@@ -1,3 +1,4 @@
+/* ZINO ANIMATE - part 1 of 3: Blender link, job builder (needs the Project Studio files) */
 const AN={running:false,cancel:false,cur:null,log:[],stage:0,tr:null,imgs:[],pending:null,jobn:0,wait:0};
 const ANST=['Plan','Script','Send','Build','Render','Fix','Done'];
 const anCfg=()=>{const r=String(ls.get('anr','640x360')||'640x360').split('x').map(Number);
@@ -7,7 +8,8 @@ function anNative(o){if(!N||!N.fileOp)return{ok:false,msg:'This needs the newest
 
 /* The link that runs inside Blender 2.78b (Python 3.5). It checks the inbox folder every second. */
 const LISTENER_PY=`# ZINO Blender Link for Blender 2.78b (Python 3.5)
-# Run this file once inside Blender: Text Editor > Open > this file > Run Script (Alt+P).
+# Window mode: Text Editor > Open > this file > Run Script (Alt+P).
+# Background mode (no window): blender.exe -b -P this_file.py
 import bpy, os, sys, io, json, time, glob, traceback
 
 def _base():
@@ -15,6 +17,9 @@ def _base():
         return os.path.dirname(os.path.abspath(__file__))
     except NameError:
         pass
+    for i, a in enumerate(sys.argv):
+        if a in ('-P', '--python') and i + 1 < len(sys.argv):
+            return os.path.dirname(os.path.abspath(sys.argv[i + 1]))
     for t in bpy.data.texts:
         if t.filepath and 'zino_listener' in t.filepath.lower():
             return os.path.dirname(bpy.path.abspath(t.filepath))
@@ -106,7 +111,32 @@ def _start():
     except Exception:
         return False
 
-if not bpy.app.driver_namespace.get('zino_link'):
+def _bg_loop():
+    # Used when Blender runs without a window (blender.exe -b -P zino_listener.py).
+    print('ZINO Blender Link (background) is running. Folder: ' + BASE)
+    stop = os.path.join(BASE, 'STOP')
+    while True:
+        if os.path.exists(stop):
+            try:
+                os.remove(stop)
+            except Exception:
+                pass
+            beat('stopped')
+            break
+        jobs = sorted(glob.glob(os.path.join(INBOX, '*.py')))
+        if jobs:
+            STATE['busy'] = True
+            beat('busy')
+            try:
+                run_job(jobs[0])
+            finally:
+                STATE['busy'] = False
+        beat('idle')
+        time.sleep(1.0)
+
+if bpy.app.background:
+    _bg_loop()
+elif not bpy.app.driver_namespace.get('zino_link'):
     bpy.app.driver_namespace['zino_link'] = True
     beat('starting')
     if not _start():
@@ -166,9 +196,60 @@ def zino_prepare():
     sc.render.fps = 24
     sc.frame_set(1)
 
+ZINO_MAX_OBJECTS = 80
+ZINO_MAX_LAMPS = 6
+
+def zino_exists(name):
+    return name in bpy.data.objects
+
+def zino_remove(o):
+    sc = bpy.context.scene
+    try:
+        sc.objects.unlink(o)
+    except Exception:
+        pass
+    try:
+        bpy.data.objects.remove(o)
+    except Exception:
+        pass
+
+def zino_dedupe():
+    sc = bpy.context.scene
+    seen = set()
+    removed = []
+    lamps = 0
+    solid = 0
+    for o in list(sc.objects):
+        if o.type == 'CAMERA':
+            continue
+        if o.type == 'LAMP':
+            lamps += 1
+            if lamps > ZINO_MAX_LAMPS:
+                removed.append(o.name)
+                zino_remove(o)
+            continue
+        nv = len(o.data.vertices) if o.type == 'MESH' else 0
+        key = (o.type, nv, tuple(round(x, 3) for x in o.location), tuple(round(x, 3) for x in o.scale), tuple(round(x, 3) for x in o.rotation_euler))
+        if key in seen:
+            removed.append(o.name)
+            zino_remove(o)
+            continue
+        seen.add(key)
+        solid += 1
+        if solid > ZINO_MAX_OBJECTS:
+            removed.append(o.name)
+            zino_remove(o)
+    R['removed'] = removed[:40]
+
+def zino_inventory():
+    out = []
+    for o in bpy.context.scene.objects:
+        out.append([o.name, o.type, [round(x, 1) for x in o.location]])
+    return out[:70]
+
 def zino_run_body():
     g = {'bpy': bpy, 'math': math, 'random': random, 'Vector': Vector, 'Euler': Euler, 'Color': Color,
-         'zino_look_at': zino_look_at, 'zino_add': zino_add, 'zino_material': zino_material, '__name__': 'zino_scene'}
+         'zino_look_at': zino_look_at, 'zino_add': zino_add, 'zino_exists': zino_exists, 'zino_material': zino_material, '__name__': 'zino_scene'}
     exec(compile(BODY, 'scene.py', 'exec'), g)
 
 def zino_finish():
@@ -244,7 +325,9 @@ try:
             R['scene_error'] = True
             R['error'] = traceback.format_exc()[-3500:]
         if R.get('ok', True):
+            zino_dedupe()
             zino_finish()
+            R['objects'] = zino_inventory()
             zino_setup_render()
             zino_stills()
             try:
