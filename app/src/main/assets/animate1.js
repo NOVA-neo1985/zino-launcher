@@ -398,12 +398,11 @@ def zino_clear():
     for o in list(sc.objects):
         sc.objects.unlink(o)
         bpy.data.objects.remove(o)
+
     for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.lamps, bpy.data.cameras, bpy.data.curves, bpy.data.textures, bpy.data.actions):
         for b in list(coll):
-
-if b.users == 0:
+            if b.users == 0:
                 coll.remove(b)
-
 def zino_prepare():
     sc = bpy.context.scene
     sc.frame_start = 1
