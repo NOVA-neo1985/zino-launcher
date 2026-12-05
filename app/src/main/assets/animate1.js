@@ -12,6 +12,10 @@ const LISTENER_PY=`# ZINO Blender Link for Blender 2.78b (Python 3.5)
 import bpy, os, sys, io, json, time, glob, traceback
 
 def _base():
+    # ZINO fills this in when you tap Set up. If that folder is not there, the old automatic search below is used.
+    fixed = r'__ZINO_BASE__'
+    if os.path.isdir(fixed):
+        return fixed
     try:
         return os.path.dirname(os.path.abspath(__file__))
     except NameError:
