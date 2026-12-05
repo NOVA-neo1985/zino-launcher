@@ -1,3 +1,4 @@
+/* ZINO ANIMATE - part 3 of 3: the mode, commands, tool buttons, settings */
 const AN_HELLO='🎬 Hi! I’m ZINO ANIMATE. Describe a scene and I’ll build it in your Blender 2.78b through Winlator. First tap “🔧 Set up” to link Blender (one time). Then try: make a low-poly campfire at night with stars.';
 const AN_CHAT_SYS='You are ZINO ANIMATE, a friendly helper for making 3D scenes and animations in Blender 2.78b running on a phone through Winlator. Keep answers short and simple. The app builds scenes on its own when the user describes one (for example “make a campfire scene”), changes the current scene (“make the fire bigger”), renders a preview and renders an animation. If the user asks for help with Blender, explain simply for the old Blender 2.78 interface and its Python 3.5. Never claim you built something unless the user asked for a build.';
 const AN_HELP='🎬 ZINO ANIMATE starts by itself:\n• Say what to make: “make a low-poly campfire at night” → I plan it, write the Blender script, send it to Blender and show a preview\n• “make the fire bigger” / “add a moon” → changes your current scene\n• “new preview” → another render · “render the animation” → video or frames\n• “show the script” · “open the folder” · “my scenes”\n• “is Blender connected?” · “set up” (one-time link)\n• “stop” cancels';
@@ -16,7 +17,7 @@ function anFolder(){const r=anNative({op:'open',path:anCfg().folder});if(r&&r.ok
 const ANREF='(?:it|this|that|the scene|my scene|the animation|my animation|the camera|the fire|the light|the lights|the ground|the sky)';
 const ANCHANGE=new RegExp('^(?:(?:also|now|then|ok|can you|could you|please)\\s+)*(?:add|make|change|remove|put|give|turn|move|speed up|slow down|increase|decrease|replace|rotate|scale)\\b[^.?!]*\\b'+ANREF+'\\b','i');
 function anCmd(t){const echo=()=>{$('#in').value='';add('u',t)};let m;
- if(AN.running||(typeof SP!=='undefined'&&SP&&SP.running)){{echo();if(/^(stop|cancel|abort|enough|never ?mind)\b/i.test(t)&&t.length<40) if(typeof SP!=='undefined'&&SP)SP.cancel=true;alog('Stopping…')}else add('e','Still working. Say “stop” to cancel.');return true}
+ if(AN.running||SP.running){echo();if(/^(stop|cancel|abort|enough|never ?mind)\b/i.test(t)&&t.length<40){AN.cancel=true;SP.cancel=true;alog('Stopping…')}else add('e','Still working. Say “stop” to cancel.');return true}
  if(/^(help|what can you do|what do you do)\??$/i.test(t)){echo();add('a',AN_HELP);return true}
  if(/^(set ?up|connect|link)\b.{0,30}$|^how (do i|to|can i) (set ?up|connect|link)\b/i.test(t)){echo();anSetup();return true}
  if(/^(stop|close|quit|shut ?down) (the )?(blender|link|background)\b/i.test(t)){echo();const r=anNative({op:'proj_anim_job',name:anJobId(),content:"import os\nopen(os.path.join(os.path.dirname(ZINO_OUT), 'STOP'), 'w').close()\n"});add('a',r.ok?'🛑 Told the background Blender to shut down. Start it again from Winlator when you need it.':'⚠ '+r.msg);return true}
@@ -41,23 +42,27 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
  else if(k==='script'){if(AN.cur&&AN.cur.script)add('a','',fmt('```python\n'+AN.cur.script+'\n```'))}else if(k==='folder')anFolder();else if(k==='check')anCheck();
  else if(k==='open')anOpen(a);else if(k==='del'){try{localStorage.removeItem('zan_'+a)}catch(x){}ls.set('zani',JSON.stringify(anIndex().filter(x=>x.id!==a)));anShowScenes()}});
 
+/* Diagnostics: show the REAL error text (the phone hides it for errors from separate files) */
+function anDiag(where,e){try{const st=String(e&&e.stack||'').split('\n').slice(1,3).join(' ').trim().slice(0,200);setTimeout(function(){if(window.zerr)window.zerr('ZINO ANIMATE '+where+': '+(e&&e.message||e)+(st?' | '+st:''))},80)}catch(x){}}
+function anTry(f){return function(){try{return f.apply(this,arguments)}catch(e){anDiag('timer',e)}}}
 /* Hook the new mode into the app without changing app.js */
-(function(){const sel=$('#mode');if(sel&&![...sel.options].some(o=>o.value==='a')){const o=document.createElement('option');o.value='a';o.textContent='ZINO ANIMATE';sel.appendChild(o)}
+(function(){try{const sel=$('#mode');if(sel&&![...sel.options].some(o=>o.value==='a')){const o=document.createElement('option');o.value='a';o.textContent='ZINO ANIMATE';sel.appendChild(o)}
  const _s=window.send,_y=window.sys,_u=window.ui,_r=window.render;
  window.send=function(text,img){if(mode==='a'&&!img&&typeof text==='string'){const t=text.trim();if(t&&!busy&&anCmd(t))return}return _s.apply(this,arguments)};
  window.sys=function(){return mode==='a'?AN_CHAT_SYS+(AN.cur?' The current scene is “'+AN.cur.name+'”.':''):_y()};
  window.ui=function(){_u();if(mode==='a'){$('#t').textContent='ZINO ANIMATE';$('#in').placeholder='Describe a scene: make a campfire at night'}};
  window.render=function(){_r();if(mode==='a'&&!hist.length){const f=$('#log').firstChild;if(f)f.textContent=AN_HELLO}};
+ ['send','sys','ui','render'].forEach(function(k){const f=window[k];window[k]=function(){try{return f.apply(this,arguments)}catch(e){anDiag(k,e);throw e}}});
  if(mode==='a'){window.ui();window.render()}
  const css=document.createElement('style');css.textContent='#antools{display:none;gap:8px;overflow-x:auto;padding:0 14px 6px;flex:none;align-items:center}#antools button{flex:none;white-space:nowrap}#anstat{flex:none;font-size:12.5px;font-weight:700;padding:0 6px}.tb img.anim{max-width:31%}';document.head.appendChild(css);
  const bar=document.createElement('div');bar.id='antools';const sp=document.createElement('span');sp.id='anstat';sp.textContent='🔴 Blender';bar.appendChild(sp);
  [['🔧 Set up','!setup'],['🎬 New scene','Make a scene: '],['✏️ Change','Change it: '],['🖼 Preview','!still'],['🎞 Animation','!anim'],['📁 Folder','!folder'],['🗂 Scenes','!scenes']].forEach(x=>{const c=document.createElement('button');c.className='cbb';c.textContent=x[0];
   c.onclick=()=>{if(x[1][0]==='!'){const k=x[1].slice(1);if(k==='setup')anSetup();else if(k==='still')anSimple('still','Rendering a new preview…',240000);else if(k==='anim')anSimple('anim','Rendering the animation…',900000);else if(k==='folder')anFolder();else anShowScenes()}else{$('#in').value=x[1];$('#in').focus()}};bar.appendChild(c)});
  const lg=$('#log');if(lg&&lg.parentNode)lg.parentNode.insertBefore(bar,lg);
- setInterval(()=>{const on=mode==='a'&&document.body.classList.contains('chat');bar.style.display=on?'flex':'none';if(on)anBadge()},4000);
- setInterval(()=>{bar.style.display=(mode==='a'&&document.body.classList.contains('chat'))?'flex':'none'},600);
+ setInterval(anTry(()=>{const on=mode==='a'&&document.body.classList.contains('chat');bar.style.display=on?'flex':'none';if(on)anBadge()}),4000);
+ setInterval(anTry(()=>{bar.style.display=(mode==='a'&&document.body.classList.contains('chat'))?'flex':'none'}),600);
  const d=document.createElement('details');d.innerHTML='<summary>🎬 ZINO ANIMATE</summary><label>Shared folder (inside your phone storage)</label><input id="anf"><label>Render engine</label><select id="ane"><option value="BLENDER_RENDER">Blender Render (fast, best on phones)</option><option value="CYCLES">Cycles (slow, nicer light)</option></select><label>Preview size</label><select id="anr"><option value="480x270">Small 480×270</option><option value="640x360">Medium 640×360</option><option value="960x540">Large 960×540</option></select><label>Animation length</label><select id="ann"><option value="48">2 seconds (48 frames)</option><option value="72">3 seconds (72 frames)</option><option value="120">5 seconds (120 frames)</option></select><label>Self-Debugger fix rounds</label><select id="anx"><option value="0">Off</option><option value="2">2 rounds</option><option value="3">3 rounds</option></select><div class="row"><button id="ansb">Set up Blender link</button></div><div class="st" id="anst2"></div><div class="st">Winlator’s D: drive is your Download folder, so the default folder Download/ZINO_Animate is D:\\ZINO_Animate. Use ZINO ANIMATE by choosing it under Personality and mode.</div>';
  const card=$('#card2');if(card){const all=[...card.querySelectorAll('details')],ph=all.find(x=>/Phone/.test(x.textContent.slice(0,16)));if(ph)card.insertBefore(d,ph);else card.appendChild(d)}
  const load=()=>{[['anf','Download/ZINO_Animate'],['ane','BLENDER_RENDER'],['anr','640x360'],['ann','72'],['anx','3']].forEach(x=>{const el=$('#'+x[0]);if(el)el.value=ls.get(x[0],x[1])});const s=$('#anst2');if(s)s.textContent=(N&&N.fileOp)?anStatusMsg():'Open this in the installed app.'};load();
  ['anf','ane','anr','ann','anx'].forEach(id=>{const el=$('#'+id);if(el)el.onchange=()=>ls.set(id,id==='anf'?(el.value.trim()||'Download/ZINO_Animate'):el.value)});
- const sb=$('#ansb');if(sb)sb.onclick=anSetup;const st=$('#st');if(st)st.addEventListener('click',()=>setTimeout(load,0))})();
+ const sb=$('#ansb');if(sb)sb.onclick=anSetup;const st=$('#st');if(st)st.addEventListener('click',()=>setTimeout(load,0))}catch(e){anDiag('startup',e)}})();
