@@ -31,21 +31,163 @@ def _base():
 BASE = _base()
 INBOX = os.path.join(BASE, 'inbox')
 OUT = os.path.join(BASE, 'outbox')
-for _d in (INBOX, OUT):
+BACKUPS = os.path.join(BASE, 'backups')
+CRASHED = os.path.join(BASE, 'crashed')
+LOCK = os.path.join(BASE, 'running.lock')
+CURRENT = os.path.join(BASE, 'current_job.txt')
+for _d in (INBOX, OUT, BACKUPS, CRASHED):
     if not os.path.isdir(_d):
         os.makedirs(_d)
-STATE = {'busy': False, 'last': '', 'jobs': 0}
+STATE = {'busy': False, 'last': '', 'jobs': 0, 'recovered': '', 'crashed_job': '',
+         'slot': 0, 'backup_at': 0.0, 'backup_sig': None, 'clean_at': 0.0}
+BACKUP_EVERY = 120
+BACKUP_SLOTS = 3
+# Finished work is never deleted by the cleanup below.
+PROTECT = ('.blend', '.blend1', '.mp4', '.png', '.jpg', '.jpeg', '.avi', '.mkv', '.mov', '.exr')
 
 def beat(note):
     try:
         with open(os.path.join(BASE, 'status.json'), 'w') as f:
             json.dump({'alive': time.time(), 'note': note, 'blender': bpy.app.version_string,
-                       'busy': STATE['busy'], 'last': STATE['last'], 'jobs': STATE['jobs']}, f)
+                       'busy': STATE['busy'], 'last': STATE['last'], 'jobs': STATE['jobs'],
+                       'recovered': STATE['recovered'], 'crashed_job': STATE['crashed_job']}, f)
     except Exception:
         pass
 
+def _write(path, text):
+    try:
+        with open(path, 'w') as f:
+            f.write(text)
+    except Exception:
+        pass
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except Exception:
+        pass
+
+def scene_signature():
+    try:
+        total = 0.0
+        for o in bpy.data.objects:
+            total += o.location.x + o.location.y + o.location.z
+        return (len(bpy.data.objects), round(total, 2), STATE['jobs'])
+    except Exception:
+        return None
+
+def has_content():
+    try:
+        for o in bpy.data.objects:
+            if o.type not in ('CAMERA', 'LAMP'):
+                return True
+    except Exception:
+        pass
+    return False
+
+def save_backup(keep=False):
+    # Saves a COPY of whatever is in the scene (the open file keeps its name).
+    # keep=True writes a permanent file into the outbox. Otherwise 3 backup slots take turns.
+    if not has_content():
+        return ''
+    try:
+        if keep:
+            p = os.path.join(OUT, 'zino_stopped_' + time.strftime('%Y%m%d_%H%M%S') + '.blend')
+        else:
+            STATE['slot'] = STATE['slot'] % BACKUP_SLOTS + 1
+            p = os.path.join(BACKUPS, 'zino_backup_' + str(STATE['slot']) + '.blend')
+        bpy.ops.wm.save_as_mainfile(filepath=p, copy=True)
+        STATE['backup_at'] = time.time()
+        STATE['backup_sig'] = scene_signature()
+        return p
+    except Exception:
+        return ''
+
+def maybe_backup():
+    if time.time() - STATE['backup_at'] < BACKUP_EVERY:
+        return
+    STATE['backup_at'] = time.time()
+    sig = scene_signature()
+    if sig is not None and sig != STATE['backup_sig']:
+        save_backup()
+
+def _old(path, seconds):
+    try:
+        return time.time() - os.path.getmtime(path) > seconds
+    except Exception:
+        return False
+
+def cleanup_old():
+    # Removes only stale temporary job files. Never touches .blend, .mp4, .png and other finished files.
+    rules = ((INBOX, ('.py',), 86400),
+             (INBOX, ('.running', '.crashed'), 86400),
+             (OUT, ('.py.done',), 172800),
+             (OUT, ('.json',), 259200),
+             (CRASHED, ('.py',), 172800))
+    removed = 0
+    for folder, exts, age in rules:
+        try:
+            names = os.listdir(folder)
+        except Exception:
+            continue
+        for n in names:
+            low = n.lower()
+            if low.endswith(PROTECT) or not low.endswith(exts):
+                continue
+            if folder == OUT and low.endswith('.json') and not low.startswith('job_'):
+                continue
+            p = os.path.join(folder, n)
+            if os.path.isfile(p) and _old(p, age):
+                _remove(p)
+                removed += 1
+    STATE['clean_at'] = time.time()
+    return removed
+
+def recover_after_crash():
+    # A leftover lock file means the last session did not end cleanly (crash, Winlator closed).
+    if not os.path.exists(LOCK):
+        return
+    name = ''
+    try:
+        with open(CURRENT, 'r') as f:
+            name = f.read().strip()
+    except Exception:
+        pass
+    if name:
+        # The job that was running is NOT run again. Tell ZINO it failed and park the file.
+        running = os.path.join(INBOX, name + '.py.running')
+        if os.path.exists(running):
+            try:
+                os.replace(running, os.path.join(CRASHED, name + '.py'))
+            except Exception:
+                _remove(running)
+        rp = os.path.join(OUT, name + '.json')
+        if not os.path.exists(rp):
+            try:
+                with open(rp, 'w', encoding='utf-8') as f:
+                    json.dump({'id': name, 'ok': False, 'crashed': True, 'scene_error': False, 'log': '', 'files': [],
+                               'error': 'Blender stopped while building this scene. ZINO did not run it again.'}, f)
+            except Exception:
+                pass
+        STATE['crashed_job'] = name
+        _remove(CURRENT)
+    cand = sorted(glob.glob(os.path.join(BACKUPS, 'zino_backup_*.blend')), key=os.path.getmtime)
+    if cand and bpy.app.background:
+        try:
+            bpy.ops.wm.open_mainfile(filepath=cand[-1])
+            STATE['recovered'] = os.path.basename(cand[-1])
+        except Exception:
+            pass
+
 def run_job(path):
     name = os.path.basename(path)[:-3]
+    running = path + '.running'
+    try:
+        os.replace(path, running)
+        path = running
+    except Exception:
+        pass
+    _write(CURRENT, name)
     res = {'id': name, 'ok': True, 'error': '', 'log': '', 'files': []}
     buf = io.StringIO()
     old = sys.stdout
@@ -74,8 +216,23 @@ def run_job(path):
             os.remove(path)
         except Exception:
             pass
+    _remove(CURRENT)
     STATE['jobs'] += 1
     STATE['last'] = name
+
+def process_one():
+    jobs = sorted(glob.glob(os.path.join(INBOX, '*.py')))
+    if not jobs:
+        return False
+    STATE['busy'] = True
+    beat('busy')
+    try:
+        run_job(jobs[0])
+    finally:
+        STATE['busy'] = False
+    save_backup()
+    beat('idle')
+    return True
 
 class ZinoLink(bpy.types.Operator):
     bl_idname = 'wm.zino_link'
@@ -85,15 +242,10 @@ class ZinoLink(bpy.types.Operator):
     def modal(self, context, event):
         if event.type == 'TIMER' and not STATE['busy']:
             beat('idle')
-            jobs = sorted(glob.glob(os.path.join(INBOX, '*.py')))
-            if jobs:
-                STATE['busy'] = True
-                beat('busy')
-                try:
-                    run_job(jobs[0])
-                finally:
-                    STATE['busy'] = False
-                    beat('idle')
+            if not process_one():
+                maybe_backup()
+                if time.time() - STATE['clean_at'] > 3600:
+                    cleanup_old()
         return {'PASS_THROUGH'}
 
     def invoke(self, context, event):
@@ -118,24 +270,26 @@ def _bg_loop():
     # Used when Blender runs without a window (blender.exe -b -P zino_listener.py).
     print('ZINO Blender Link (background) is running. Folder: ' + BASE)
     stop = os.path.join(BASE, 'STOP')
-    while True:
-        if os.path.exists(stop):
-            try:
-                os.remove(stop)
-            except Exception:
-                pass
-            beat('stopped')
-            break
-        jobs = sorted(glob.glob(os.path.join(INBOX, '*.py')))
-        if jobs:
-            STATE['busy'] = True
-            beat('busy')
-            try:
-                run_job(jobs[0])
-            finally:
-                STATE['busy'] = False
-        beat('idle')
-        time.sleep(1.0)
+    try:
+        while True:
+            if os.path.exists(stop):
+                _remove(stop)
+                break
+            if not process_one():
+                maybe_backup()
+                if time.time() - STATE['clean_at'] > 3600:
+                    cleanup_old()
+            beat('idle')
+            time.sleep(1.0)
+    finally:
+        # Stopping: keep whatever is left in the scene, then mark a clean exit.
+        save_backup(True)
+        _remove(LOCK)
+        beat('stopped')
+
+recover_after_crash()
+cleanup_old()
+_write(LOCK, str(os.getpid()) + ' ' + str(time.time()))
 
 if bpy.app.background:
     _bg_loop()
