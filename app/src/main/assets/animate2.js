@@ -57,6 +57,7 @@ async function anBuild(desc,change){
    alog('📤 Sent to Blender');AN.stage=3;anDraw();const res=await anWait(jid,240000);
    if(!res){AN.pending=jid;alog('⏳ Blender has not answered yet. Start the link in Blender, then tap “Check again”.');break}
    if(res.ok){AN.stage=4;anDraw();await anShow(res);sc.last=jid;sc.objs=Array.isArray(res.objects)?res.objects.slice(0,70):[];if(res.removed&&res.removed.length)alog('🧹 Removed '+res.removed.length+' duplicate or extra objects so Blender stays safe');AN.stage=6;alog('✅ Scene built and rendered');break}
+   if(res.crashed){alog('💥 Blender stopped while building this. I did not run it again, and your last backup was restored if there was one.');break}
    alog('⚠ Blender said: '+anLast(res.error).slice(0,110));
    if(!res.scene_error){alog('That error is in the host setup, not the scene. Check the link and Blender version.');break}
    if(round>=cfg.fix){alog('Out of fix rounds. Say what to change and I’ll try again.');break}
