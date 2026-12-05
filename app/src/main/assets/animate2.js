@@ -1,4 +1,3 @@
- Self-Debugger, progress card, scene memory */
 const AN_PLAN_SYS=`You are the Scene Director for ZINO ANIMATE. The user describes a 3D scene or short animation that will be built in Blender 2.78b on a phone, so keep it light and low-poly. Reply with ONLY one JSON object: {"title":"2 to 4 words","summary":"one sentence","objects":["the main things, with colors"],"lighting":"short","camera":"where it looks from and at what","animation":"what moves and how, in simple steps"}. At most 25 objects, made from cubes, spheres, cylinders, cones and planes.`;
 const AN_SCRIPT_SYS=`You write Python scripts for Blender 2.78b (Python 3.5, the Blender 2.7x bpy API). The script builds a scene inside an already empty scene. Rules:
 - Python 3.5: NO f-strings, no type hints on variables. Use .format() or %.
