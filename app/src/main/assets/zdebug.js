@@ -8,7 +8,7 @@
  window.onerror=function(m,u,l,c,e){
   var cs=document.currentScript,f=(cs&&cs.src)?cs.src.split('/').pop():(u?String(u).split('/').pop():'');
   var msg=(e&&e.message)?e.message:m;
-  show(msg+' ('+(f||'unknown file')+(l?' line '+l:'')+')'+(e&&e.stack?' | '+where(e):''))};
+  show(msg+' ('+(f||'unknown file')+(l?' line '+l:'')+', '+(cs?'while loading the file':'after loading')+')'+(e&&e.stack?' | '+where(e):''))};
  function wrap(fn){
   if(typeof fn!=='function')return fn;if(fn.__zw)return fn.__zw;
   var w=function(){try{return fn.apply(this,arguments)}catch(e){late('Runtime: '+((e&&e.message)||e)+' | '+where(e));throw e}};
