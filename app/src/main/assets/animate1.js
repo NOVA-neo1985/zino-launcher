@@ -1,3 +1,4 @@
+/* ZINO ANIMATE - part 1 of 3: Blender link, job builder (needs the Project Studio files) */
 const AN={running:false,cancel:false,cur:null,log:[],stage:0,tr:null,imgs:[],pending:null,jobn:0,wait:0};
 const ANST=['Plan','Script','Send','Build','Render','Fix','Done'];
 const anCfg=()=>{const r=String(ls.get('anr','640x360')||'640x360').split('x').map(Number);
@@ -35,11 +36,36 @@ BACKUPS = os.path.join(BASE, 'backups')
 CRASHED = os.path.join(BASE, 'crashed')
 LOCK = os.path.join(BASE, 'running.lock')
 CURRENT = os.path.join(BASE, 'current_job.txt')
+RECOVERING = os.path.join(BASE, 'recovering.flag')
+TRACE = os.path.join(BASE, 'zino_trace.txt')
 for _d in (INBOX, OUT, BACKUPS, CRASHED):
     if not os.path.isdir(_d):
         os.makedirs(_d)
+
+def trace(msg):
+    # Writes one line and closes the file at once, so the last line survives a hard crash of Blender.
+    try:
+        with open(TRACE, 'a') as f:
+            f.write(time.strftime('%H:%M:%S') + ' ' + msg + '\\n')
+    except Exception:
+        pass
+
+try:
+    if os.path.getsize(TRACE) > 60000:
+        with open(TRACE, 'r') as f:
+            _keep = f.readlines()[-150:]
+        with open(TRACE, 'w') as f:
+            f.writelines(_keep)
+except Exception:
+    pass
+trace('--- start (' + ('background' if bpy.app.background else 'window') + ') ' + BASE)
 STATE = {'busy': False, 'last': '', 'jobs': 0, 'recovered': '', 'crashed_job': '',
-         'slot': 0, 'backup_at': 0.0, 'backup_sig': None, 'clean_at': 0.0}
+         'slot': 0, 'backup_at': time.time(), 'backup_sig': None, 'clean_at': time.time()}
+try:
+    bpy.context.user_preferences.filepaths.file_preview_type = 'NONE'
+    trace('file previews off')
+except Exception:
+    trace('could not turn file previews off')
 BACKUP_EVERY = 120
 BACKUP_SLOTS = 3
 # Finished work is never deleted by the cleanup below.
@@ -96,7 +122,9 @@ def save_backup(keep=False):
         else:
             STATE['slot'] = STATE['slot'] % BACKUP_SLOTS + 1
             p = os.path.join(BACKUPS, 'zino_backup_' + str(STATE['slot']) + '.blend')
+        trace('saving ' + os.path.basename(p))
         bpy.ops.wm.save_as_mainfile(filepath=p, copy=True)
+        trace('saved ' + os.path.basename(p))
         STATE['backup_at'] = time.time()
         STATE['backup_sig'] = scene_signature()
         return p
@@ -104,6 +132,8 @@ def save_backup(keep=False):
         return ''
 
 def maybe_backup():
+    if STATE['jobs'] < 1:
+        return
     if time.time() - STATE['backup_at'] < BACKUP_EVERY:
         return
     STATE['backup_at'] = time.time()
@@ -125,6 +155,7 @@ def cleanup_old():
              (OUT, ('.json',), 259200),
              (CRASHED, ('.py',), 172800))
     removed = 0
+    trace('cleanup start')
     for folder, exts, age in rules:
         try:
             names = os.listdir(folder)
@@ -141,6 +172,7 @@ def cleanup_old():
                 _remove(p)
                 removed += 1
     STATE['clean_at'] = time.time()
+    trace('cleanup done, removed ' + str(removed))
     return removed
 
 def recover_after_crash():
@@ -172,12 +204,30 @@ def recover_after_crash():
         STATE['crashed_job'] = name
         _remove(CURRENT)
     cand = sorted(glob.glob(os.path.join(BACKUPS, 'zino_backup_*.blend')), key=os.path.getmtime)
+    trace('previous session ended badly. crashed job: ' + (name or 'none') + ', backups: ' + str(len(cand)))
+    if os.path.exists(RECOVERING):
+        # The last restore attempt itself crashed Blender. Do not try again; park that backup.
+        _remove(RECOVERING)
+        if cand:
+            try:
+                os.replace(cand[-1], os.path.join(CRASHED, os.path.basename(cand[-1]) + '.bad'))
+            except Exception:
+                pass
+        trace('restore skipped: the last restore crashed Blender')
+        return
+    if os.path.exists(os.path.join(BASE, 'NO_RECOVER')):
+        trace('restore skipped: NO_RECOVER file found')
+        return
     if cand and bpy.app.background:
+        _write(RECOVERING, 'x')
+        trace('restoring ' + os.path.basename(cand[-1]))
         try:
             bpy.ops.wm.open_mainfile(filepath=cand[-1])
             STATE['recovered'] = os.path.basename(cand[-1])
+            trace('restored')
         except Exception:
-            pass
+            trace('restore failed')
+        _remove(RECOVERING)
 
 def run_job(path):
     name = os.path.basename(path)[:-3]
@@ -188,6 +238,7 @@ def run_job(path):
     except Exception:
         pass
     _write(CURRENT, name)
+    trace('job start ' + name)
     res = {'id': name, 'ok': True, 'error': '', 'log': '', 'files': []}
     buf = io.StringIO()
     old = sys.stdout
@@ -217,6 +268,7 @@ def run_job(path):
         except Exception:
             pass
     _remove(CURRENT)
+    trace('job end ' + name + (' ok' if res.get('ok') else ' FAILED'))
     STATE['jobs'] += 1
     STATE['last'] = name
 
@@ -251,6 +303,7 @@ class ZinoLink(bpy.types.Operator):
     def invoke(self, context, event):
         wm = context.window_manager
         self._timer = wm.event_timer_add(1.0, context.window)
+
         wm.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
@@ -269,6 +322,7 @@ def _start():
 def _bg_loop():
     # Used when Blender runs without a window (blender.exe -b -P zino_listener.py).
     print('ZINO Blender Link (background) is running. Folder: ' + BASE)
+    trace('background loop running')
     stop = os.path.join(BASE, 'STOP')
     try:
         while True:
@@ -283,13 +337,16 @@ def _bg_loop():
             time.sleep(1.0)
     finally:
         # Stopping: keep whatever is left in the scene, then mark a clean exit.
+        trace('stopping')
         save_backup(True)
         _remove(LOCK)
         beat('stopped')
+        trace('stopped cleanly')
 
 recover_after_crash()
 cleanup_old()
 _write(LOCK, str(os.getpid()) + ' ' + str(time.time()))
+trace('ready')
 
 if bpy.app.background:
     _bg_loop()
@@ -343,7 +400,8 @@ def zino_clear():
         bpy.data.objects.remove(o)
     for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.lamps, bpy.data.cameras, bpy.data.curves, bpy.data.textures, bpy.data.actions):
         for b in list(coll):
-            if b.users == 0:
+
+if b.users == 0:
                 coll.remove(b)
 
 def zino_prepare():
