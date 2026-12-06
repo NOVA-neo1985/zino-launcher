@@ -506,7 +506,7 @@ def zino_stills():
     a = sc.frame_start
     b = sc.frame_end
     out = []
-    for f in sorted(set([a, (a + b) // 2, b])):
+    for f in [a]:
         sc.frame_set(f)
         sc.render.filepath = os.path.join(OUT, '%s_f%04d.png' % (JID, f))
         bpy.ops.render.render(write_still=True)
