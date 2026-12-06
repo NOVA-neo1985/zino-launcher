@@ -378,7 +378,9 @@ def zino_look_at(obj, target):
     obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
 
 def zino_add(obj):
-    bpy.context.scene.objects.link(obj)
+    sc = bpy.context.scene
+    if obj.name not in sc.objects:
+        sc.objects.link(obj)
     return obj
 
 def zino_material(name, rgb, emit=0.0, shadeless=False):
