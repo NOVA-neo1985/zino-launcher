@@ -241,3 +241,4 @@ if(AS){document.body.classList.add('assist');$('#bk').textContent='✕';go('chat
 if(/[?&]ask=/.test(location.search)){let t='';try{t=decodeURIComponent((location.search.match(/[?&]ask=([^&]*)/)||[])[1]||'')}catch(e){}if(t.trim())setTimeout(()=>send('Explain this in simple words and help me with it:\n\n“'+t.trim()+'”'),400)}
 if(/shot=1/.test(location.search)){const b=N.takeShot();if(b)send(ls.get('shotq','What is on my screen? Help me with it.'),b);else add('e','I could not capture the screen. Some games block screenshots.')}}
 window.ZINO_OK=1;
+have sex
