@@ -240,5 +240,4 @@ $('#eye').onclick=()=>{if(!N||!N.requestShot){add('e','Screen look needs the new
 if(AS){document.body.classList.add('assist');$('#bk').textContent='✕';go('chat');document.body.addEventListener('click',e=>{if(e.target===document.body)N.closeAssist()});if(/wake=1/.test(location.search)){document.body.classList.add('wake');setTimeout(()=>{if($('#in').blur)$('#in').blur();if(N&&N.startListening)N.startListening()},350)}if(/auto=1/.test(location.search)){pendImg=N.takeShot();pendTxt=N.takeShotText();if(pendImg)add('a','👁 I can see your screen. Ask me about it.')}
 if(/[?&]ask=/.test(location.search)){let t='';try{t=decodeURIComponent((location.search.match(/[?&]ask=([^&]*)/)||[])[1]||'')}catch(e){}if(t.trim())setTimeout(()=>send('Explain this in simple words and help me with it:\n\n“'+t.trim()+'”'),400)}
 if(/shot=1/.test(location.search)){const b=N.takeShot();if(b)send(ls.get('shotq','What is on my screen? Help me with it.'),b);else add('e','I could not capture the screen. Some games block screenshots.')}}
-window.ZINO_OK=1;
-have sex
+window.ZIN_OK=1;
