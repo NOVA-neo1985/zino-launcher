@@ -17,7 +17,12 @@
 
  const native=o=>{if(!N||!N.fileOp)return{ok:false,msg:'This needs the newest app version.'};try{return JSON.parse(N.fileOp(JSON.stringify(Object.assign({folder:FOLDER},o))))}catch(e){return{ok:false,msg:String(e&&e.message||e)}}};
  function conn(){const r=native({op:'proj_anim_status'});if(!r.ok)return{ok:false,why:r.msg};let s={},t={};try{s=JSON.parse(r.msg)}catch(e){}try{t=JSON.parse(s.text||'{}')}catch(e){}
-  return{ok:!!s.exists&&+s.age<(t.busy?240:9),ver:t.blender||''}}
+  const age = Number(s.age);
+const limit = t.busy ? 240 : 30;
+return {
+  ok: s.exists === true && Number.isFinite(age) && age >= 0 && age < limit,
+  ver: t.godot || ''
+};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  function parseScene(raw){const s=String(raw||''),a=s.indexOf('{'),b=s.lastIndexOf('}');let o=null;if(a>=0&&b>a){try{o=JSON.parse(s.slice(a,b+1))}catch(e){}}
   if(!o||!Array.isArray(o.objects))return null;const seen={};
