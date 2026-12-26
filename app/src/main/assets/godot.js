@@ -33,7 +33,7 @@ return {
  function parseScene(raw,force){const s=String(raw||''),a=s.indexOf('{'),b=s.lastIndexOf('}');let o=null;if(a>=0&&b>a){try{o=JSON.parse(s.slice(a,b+1))}catch(e){}}
   if(!o||!Array.isArray(o.objects))return null;const seen={};
   const mode=String(o.mode).toLowerCase()==='2d'?'2d':'3d';if(force&&mode!==force)return null;
-  o.objects=o.objects.filter(x=>x&&typeof x==='object'&&SHAPES[mode].indexOf(x.shape)>=0).map((x,i)=>{x.id=String(x.id||'obj'+i);return x}).filter(x=>seen[x.id]?false:(seen[x.id]=true)).slice(0,mode==='3d'?50:90);
+  o.objects=o.objects.filter(x=>x&&typeof x==='object'&&SHAPES[mode].indexOf(x.shape)>=0).map((x,i)=>{x.id=String(x.id||'obj'+i);return x}).filter(x=>seen[x.id]?false:(seen[x.id]=true)).slice(0,mode==='3d'?35:70);
   if(!o.objects.length)return null;o.mode=mode;o.duration=Math.max(0.5,Math.min(3600,+o.duration||4));o.fps=Math.max(1,Math.min(30,Math.round(+o.fps)||30));
   /* light enough for a mid-range phone */
   const big=Math.max(+o.width||640,+o.height||360),k=big>640?640/big:1;o.width=Math.round((+o.width||640)*k);o.height=Math.round((+o.height||360)*k);o.glow=false;
